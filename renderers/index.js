@@ -12,4 +12,5 @@ export const blockRenderers = {
   timeline: TimelineRenderer,
   divider: DividerRenderer,
   code: CodeRenderer,
+  mermaid: MermaidRenderer,
 };

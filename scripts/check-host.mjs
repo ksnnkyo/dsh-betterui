@@ -1,6 +1,36 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Config, apply } from '../lib/index.js';
+import * as DSL from '../lib/dsl.js';
+import { KvRenderer } from '../renderers/primitives.js';
+import { TableRenderer } from '../renderers/table.js';
+import {
+  MermaidDiagram,
+  detectMermaidTheme,
+  isSafeMermaidHref,
+  renderMermaidSvg,
+  sanitizeMermaidCss,
+  sanitizeMermaidSvgElement,
+  setMermaidLoader,
+  setMermaidThemeHint,
+  stripUnsafeMermaidDirectives,
+} from '../renderers/mermaid.js';
+
+class Component {
+  constructor(props) {
+    this.props = props;
+  }
+}
+
+globalThis.React = {
+  Component,
+  createElement: (type, props, ...children) => ({ type, props: children.length ? { ...props, children } : { ...props } }),
+};
+globalThis.DSL = DSL;
+globalThis.MermaidDiagram = MermaidDiagram;
+globalThis.setMermaidThemeHint = setMermaidThemeHint;
+
+const { ClientPlugin, GuiCard, RenderUiRow, WarningsPanel, clearCardSession, readCardState, writeCardState } = await import('../client.source.js');
 
 function harness(snapshot) {
   const sections = [];
@@ -121,8 +151,8 @@ test('host apply registers prompt tool routes config injection and one repair fo
   assert.deepEqual(health, {
     version: 1,
     promptMode: 'standard',
-    blocks: 13,
-    gallery: 6,
+    blocks: 14,
+    gallery: 7,
     maxBlocks: 24,
     maxCardBytes: 262144,
   });
@@ -140,4 +170,230 @@ test('off mode keeps only client config injection and never schedules repairs', 
   host.events.get('webserver/index-inject')(table);
   assert.equal(table.length, 1);
   for (const dispose of host.disposers) dispose();
+});
+
+test('client card state reads are pure and writes evict oldest entries', () => {
+  const prefix = 'lru-session::';
+  for (let index = 0; index < 100; index += 1) writeCardState(`${prefix}card:${index}`, index, prefix);
+  // Pure read must not mutate insertion order.
+  assert.equal(readCardState(`${prefix}card:0`, -1), 0);
+  // Explicit write refreshes recency.
+  writeCardState(`${prefix}card:1`, 11, prefix);
+  writeCardState(`${prefix}card:100`, 100, prefix);
+  assert.equal(readCardState(`${prefix}card:0`, -1), -1);
+  assert.equal(readCardState(`${prefix}card:1`, -1), 11);
+  clearCardSession('lru-session');
+});
+
+test('client registrations use effects, scope json fallback, cap mermaid size, and clean up on reset/dispose', () => {
+  const effects = [];
+  const events = new Map();
+  const registrations = [];
+  const ctx = {
+    effect(callback) {
+      const dispose = callback();
+      effects.push(dispose);
+      return dispose;
+    },
+    get: (name) => (name === 'theme' ? { getTheme: () => ({ active: { colorScheme: 'dark' } }) } : undefined),
+    slots: {
+      inject: (_name, setup) => setup(),
+      register: (definition, component) => {
+        registrations.push({ definition, component });
+        return () => {};
+      },
+    },
+    on: (name, callback) => {
+      events.set(name, callback);
+      return () => {};
+    },
+  };
+  ClientPlugin.apply(ctx);
+  assert.equal(detectMermaidTheme(), 'dark');
+  assert.equal(registrations.length, 2);
+  assert.equal(registrations[0].definition.name, 'conversation.chat.markdown.fence');
+  assert.equal(registrations[0].definition.key, undefined);
+  assert.equal(registrations[1].definition.name, 'tool.call.toolview');
+  assert.equal(registrations[1].definition.key, 'render_ui');
+  assert.equal(effects.length, 7);
+  const fence = registrations[0].component;
+  const child = { type: 'code' };
+  const validCard = { version: 1, blocks: [{ type: 'text', text: 'ok' }] };
+  const renderFence = (props) => fence(props).type(fence(props).props);
+  assert.equal(renderFence({ lang: 'json', code: JSON.stringify(validCard), streaming: false, children: child }).type, GuiCard);
+  assert.equal(renderFence({ lang: '', code: JSON.stringify(validCard), streaming: false, children: child }).type, GuiCard);
+  assert.equal(renderFence({ lang: 'text', code: JSON.stringify(validCard), streaming: false, children: child }), child);
+  assert.equal(renderFence({ lang: 'markdown', code: JSON.stringify(validCard), streaming: false, children: child }), child);
+  assert.equal(renderFence({ lang: 'javascript', code: JSON.stringify(validCard), streaming: false, children: child }), child);
+  assert.equal(renderFence({ lang: 'json', code: '{"ordinary":true}', streaming: false, children: child }), child);
+  assert.equal(renderFence({ lang: 'json', code: JSON.stringify({ version: 1, blocks: [{ type: 'text', text: 42 }] }), streaming: false, children: child }), child);
+  assert.equal(renderFence({ lang: 'json', code: JSON.stringify(validCard), streaming: true, children: child }), child);
+  assert.equal(renderFence({ lang: 'gui', code: JSON.stringify({ version: 1, blocks: [{ type: 'text', text: 42 }] }), streaming: false, children: child }).type, GuiCard);
+  assert.equal(renderFence({ lang: 'mermaid', code: 'flowchart LR\n  A --> B', streaming: true, children: child }), child);
+  assert.equal(renderFence({ lang: 'mermaid', code: '   ', streaming: false, children: child }), child);
+  const oversizedMermaid = renderFence({ lang: 'mermaid', code: `flowchart LR\n${'A-->B\n'.repeat(4000)}`, streaming: false, children: child });
+  assert.equal(oversizedMermaid.type, 'div');
+  assert.equal(oversizedMermaid.props.children[0].type.name, 'ErrorPanel');
+  const mermaidElement = renderFence({ lang: 'mermaid', code: 'flowchart LR\n  A --> B', streaming: false, children: child });
+  assert.equal(mermaidElement.type, 'div');
+  assert.equal(mermaidElement.props.children[0].type.name, 'GuiErrorBoundary');
+  assert.equal(mermaidElement.props.children[0].props.children[0].props.children[0].type, MermaidDiagram);
+  events.get('theme/change')({ active: { colorScheme: 'light' } });
+  assert.equal(detectMermaidTheme(), 'light');
+  events.get('theme/change')({ active: { colorScheme: 'dark' } });
+  assert.equal(detectMermaidTheme(), 'dark');
+  const firstCode = { type: 'code', props: { source: 'first' } };
+  const secondCode = { type: 'code', props: { source: 'second' } };
+  const firstCard = { version: 1, id: 'mixed-first', blocks: [{ type: 'text', text: 'first card' }] };
+  const secondCard = { version: 1, id: 'mixed-second', blocks: [{ type: 'text', text: 'second card' }] };
+  const mixed = [
+    { type: 'text', value: 'before' },
+    renderFence({ lang: 'js', code: 'const ok = true;', streaming: false, sessionId: 'turn-1', children: firstCode }),
+    { type: 'text', value: 'between' },
+    renderFence({ lang: 'gui', code: JSON.stringify(firstCard), streaming: false, sessionId: 'turn-1', children: firstCode }),
+    renderFence({ lang: 'json', code: JSON.stringify(secondCard), streaming: false, sessionId: 'turn-2', children: secondCode }),
+    renderFence({ lang: 'bash', code: 'echo ok', streaming: false, sessionId: 'turn-2', children: secondCode }),
+    { type: 'text', value: 'after' },
+  ];
+  assert.equal(mixed[0].value, 'before');
+  assert.equal(mixed[1], firstCode);
+  assert.equal(mixed[2].value, 'between');
+  assert.equal(mixed[3].type, GuiCard);
+  assert.equal(JSON.parse(mixed[3].props.code).id, 'mixed-first');
+  assert.equal(mixed[4].type, GuiCard);
+  assert.equal(mixed[4].props.validatedCard.id, 'mixed-second');
+  assert.equal(mixed[5], secondCode);
+  assert.equal(mixed[6].value, 'after');
+  writeCardState('effect-session::card:stable', 'value', 'effect-session::');
+  events.get('connection/reset')();
+  assert.equal(readCardState('effect-session::card:stable', null), null);
+  for (const dispose of effects) dispose();
+  assert.equal(detectMermaidTheme(), 'light');
+});
+
+test('mermaid sanitizer blocks directive injection, CSS escapes/functions, SMIL, and external attributes', async () => {
+  assert.equal(isSafeMermaidHref('#arrow-head'), true);
+  assert.equal(isSafeMermaidHref(''), true);
+  assert.equal(isSafeMermaidHref('javascript:alert(1)'), false);
+  assert.equal(isSafeMermaidHref('https://evil.example/x'), false);
+  assert.equal(stripUnsafeMermaidDirectives('%%{init: {"themeCSS": "svg { background: url(https://evil.example/x); }"}}%%\nflowchart LR\nA-->B').trim(), 'flowchart LR\nA-->B');
+
+  const css = sanitizeMermaidCss([
+    '@import url("https://evil.example/a;b.css");',
+    '.a { marker-end: url(#arrow); background: url("https://evil.example/a\'b)c"); }',
+    '.b { background-image: image-set("https://evil.example/a.png" 1x); }',
+    '.c { background: \\75 rl(https://evil.example/escaped.png); }',
+  ].join(' '));
+  assert.ok(!css.includes('@import'));
+  assert.ok(css.includes('url(#arrow)'));
+  assert.ok(!css.includes('evil.example'));
+  assert.ok(!css.includes('image-set'));
+
+  const makeEl = (tag, attrs = {}, children = []) => {
+    const attrMap = new Map(Object.entries(attrs));
+    const el = {
+      nodeType: 1,
+      localName: tag,
+      tagName: tag,
+      textContent: '',
+      childNodes: children,
+      removed: false,
+      get attributes() {
+        return [...attrMap.entries()].map(([name, value]) => ({ name, localName: name.split(':').pop(), value }));
+      },
+      removeAttribute(name) { attrMap.delete(name); },
+      setAttribute(name, value) { attrMap.set(name, value); },
+      getAttribute(name) { return attrMap.get(name); },
+      remove() { this.removed = true; },
+    };
+    return el;
+  };
+  const badScript = makeEl('script');
+  const badSet = makeEl('set', { attributeName: 'href', to: 'javascript:alert(1)' });
+  const badAnimate = makeEl('animate', { attributeName: 'fill' });
+  const linkNode = makeEl('a', { 'x:href': 'javascript:alert(1)', onclick: 'alert(1)', srcset: 'https://evil.example/x.png 1x' });
+  const safeUse = makeEl('use', {
+    href: '#marker-1',
+    'marker-end': 'url(#arrow)',
+    filter: 'url(https://evil.example/filter.svg#f)',
+    style: 'fill:url(#grad);background:url(https://evil.example/x)',
+  });
+  const rootSvg = makeEl('svg', { onload: 'alert(1)', filter: 'url(https://evil.example/root)' }, [badScript, badSet, badAnimate, linkNode, safeUse]);
+  sanitizeMermaidSvgElement(rootSvg);
+  assert.equal(badScript.removed, true);
+  assert.equal(badSet.removed, true);
+  assert.equal(badAnimate.removed, true);
+  assert.equal(rootSvg.getAttribute('onload'), undefined);
+  assert.equal(rootSvg.getAttribute('filter'), 'none');
+  assert.equal(linkNode.getAttribute('x:href'), undefined);
+  assert.equal(linkNode.getAttribute('onclick'), undefined);
+  assert.equal(linkNode.getAttribute('srcset'), undefined);
+  assert.equal(safeUse.getAttribute('href'), '#marker-1');
+  assert.equal(safeUse.getAttribute('marker-end'), 'url(#arrow)');
+  assert.equal(safeUse.getAttribute('filter'), 'none');
+  assert.ok(safeUse.getAttribute('style').includes('url(#grad)'));
+  assert.ok(!safeUse.getAttribute('style').includes('evil.example'));
+
+  const calls = [];
+  setMermaidLoader(async () => ({
+    default: {
+      initialize(opts) { calls.push(['init', opts]); },
+      async render(id, code) {
+        calls.push(['render', id, code]);
+        return { svg: `<svg id="${id}"></svg>` };
+      },
+    },
+  }));
+  const lightSvg = await renderMermaidSvg('%%{init: {"themeCSS":"body{}"}}%%\nflowchart LR\nA-->B', 'light');
+  const darkSvg = await renderMermaidSvg('flowchart LR\nA-->C', 'dark');
+  assert.match(lightSvg, /^<svg id="dsh-genui-mermaid-/);
+  assert.match(darkSvg, /^<svg id="dsh-genui-mermaid-/);
+  assert.equal(calls[0][1].theme, 'default');
+  assert.equal(calls[0][1].securityLevel, 'strict');
+  assert.equal(calls[0][1].suppressErrorRendering, true);
+  assert.equal(calls[0][1].htmlLabels, false);
+  assert.equal(calls[0][1].flowchart.htmlLabels, undefined);
+  assert.ok(calls[0][1].secure.includes('themeCSS'));
+  assert.equal(calls[1][2], 'flowchart LR\nA-->B');
+  assert.equal(calls[2][1].theme, 'dark');
+  await assert.rejects(() => renderMermaidSvg('   ', 'light'), /empty/);
+  await assert.rejects(() => renderMermaidSvg('a'.repeat(20001), 'light'), /exceeds 20000/);
+  setMermaidLoader(null);
+});
+
+test('client warnings announce updates and every toolview phase has an error boundary with source code', () => {
+  const warnings = WarningsPanel({ warnings: [{ path: '$.id', message: 'Missing id' }] });
+  assert.equal(warnings.props.role, 'status');
+  assert.equal(warnings.props['aria-live'], 'polite');
+  const block = { args: { value: (name) => (name === 'card' ? { version: 1, blocks: [] } : undefined) } };
+  for (const phase of ['start', 'preparing', 'result']) {
+    const row = RenderUiRow({ phase, callId: `call-${phase}`, block });
+    assert.equal(row.type.name, 'GuiErrorBoundary');
+    assert.match(row.props.code, /"version": 1/);
+    assert.equal(row.props.children[0].type.name, 'RenderUiRowContent');
+  }
+});
+
+test('key-value columns and table alignment use static classes instead of model-derived styles', () => {
+  for (const columns of [1, 2, 3, 4]) {
+    const element = KvRenderer({ block: { type: 'kv', columns, items: [{ k: 'A', v: 1 }] } });
+    assert.equal(element.props.className, `dsh-genui-kv dsh-genui-kv-columns-${columns}`);
+    assert.equal(element.props.style, undefined);
+  }
+  const table = TableRenderer({
+    block: { type: 'table', columns: [{ key: 'n', title: 'N', format: 'integer' }], rows: [{ n: 1 }] },
+    ctx: { useCardState: () => [null, () => {}] },
+  });
+  const cells = [];
+  const visit = (node) => {
+    if (Array.isArray(node)) return node.forEach(visit);
+    if (!node || typeof node !== 'object') return;
+    if (node.type === 'th' || node.type === 'td') cells.push(node);
+    visit(node.props?.children);
+  };
+  visit(table);
+  assert.equal(cells.length, 2);
+  for (const cell of cells) assert.equal(cell.props.style, undefined);
+  assert.equal(cells[0].props.className, 'dsh-genui-table-align-right');
+  assert.equal(cells[1].props.className, 'dsh-genui-table-align-right dsh-genui-numeric');
 });

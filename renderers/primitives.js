@@ -22,7 +22,8 @@ export function StatsRenderer({ block }) {
 
 export function KvRenderer({ block }) {
   const h = React.createElement;
-  return h('dl', { className: 'dsh-genui-kv', style: { '--dsh-genui-columns': block.columns || 2 } }, block.items.map((item, index) =>
+  const columns = block.columns || 2;
+  return h('dl', { className: `dsh-genui-kv dsh-genui-kv-columns-${columns}` }, block.items.map((item, index) =>
     h('div', { className: 'dsh-genui-kv-item', key: index }, h('dt', null, item.k), h('dd', null, String(item.v)))));
 }
 

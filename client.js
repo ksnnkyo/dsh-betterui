@@ -3,13 +3,14 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
 const DSL = (() => {
-const dslSchema = {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"urn:dsh-genui-gallery:dsl:1","title":"dsh-genui-gallery card DSL","description":"Canonical machine-readable contract for version 1 GUI cards. Semantic checks that JSON Schema cannot express are implemented by lib/dsl.js.","$comment":"Semantic checks: duplicate table.columns/form.fields keys; finite numeric values; progress value <= max; configured maxBlocks and maxCardBytes; table maxRows truncation warning; send-mode warnings; stable-id warning for stateful cards.","type":"object","additionalProperties":false,"required":["version","blocks"],"properties":{"version":{"const":1},"title":{"type":"string","maxLength":200},"subtitle":{"type":"string","maxLength":300},"blocks":{"type":"array","minItems":1,"maxItems":24,"items":{"$ref":"#/$defs/block"}},"caption":{"type":"string","maxLength":500},"id":{"type":"string","minLength":1,"maxLength":128,"pattern":"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"}},"$defs":{"tone":{"type":"string","enum":["neutral","info","success","warn","error"],"default":"neutral"},"actionMode":{"type":"string","enum":["draft","send"],"default":"draft"},"key":{"type":"string","minLength":1,"maxLength":80,"pattern":"^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$"},"scalar":{"oneOf":[{"type":"string","maxLength":2000},{"type":"number"},{"type":"boolean"}]},"cell":{"oneOf":[{"$ref":"#/$defs/scalar"},{"type":"null"}]},"block":{"oneOf":[{"$ref":"#/$defs/text"},{"$ref":"#/$defs/callout"},{"$ref":"#/$defs/stats"},{"$ref":"#/$defs/kv"},{"$ref":"#/$defs/list"},{"$ref":"#/$defs/chart"},{"$ref":"#/$defs/table"},{"$ref":"#/$defs/form"},{"$ref":"#/$defs/buttons"},{"$ref":"#/$defs/progress"},{"$ref":"#/$defs/timeline"},{"$ref":"#/$defs/divider"},{"$ref":"#/$defs/code"}]},"text":{"type":"object","additionalProperties":false,"required":["type","text"],"properties":{"type":{"const":"text"},"text":{"type":"string","minLength":1,"maxLength":4000},"tone":{"$ref":"#/$defs/tone"},"strong":{"type":"boolean","default":false}}},"callout":{"type":"object","additionalProperties":false,"required":["type","text"],"properties":{"type":{"const":"callout"},"title":{"type":"string","maxLength":200},"text":{"type":"string","minLength":1,"maxLength":4000},"tone":{"$ref":"#/$defs/tone"}}},"stats":{"type":"object","additionalProperties":false,"required":["type","items"],"properties":{"type":{"const":"stats"},"items":{"type":"array","minItems":2,"maxItems":4,"items":{"type":"object","additionalProperties":false,"required":["label","value"],"properties":{"label":{"type":"string","minLength":1,"maxLength":120},"value":{"oneOf":[{"type":"number"},{"type":"string","maxLength":80}]},"delta":{"oneOf":[{"type":"number"},{"type":"string","maxLength":80}]},"hint":{"type":"string","maxLength":240}}}}}},"kv":{"type":"object","additionalProperties":false,"required":["type","items"],"properties":{"type":{"const":"kv"},"items":{"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","additionalProperties":false,"required":["k","v"],"properties":{"k":{"type":"string","minLength":1,"maxLength":120},"v":{"$ref":"#/$defs/scalar"}}}},"columns":{"type":"integer","minimum":1,"maximum":4,"default":2}}},"list":{"type":"object","additionalProperties":false,"required":["type","items"],"properties":{"type":{"const":"list"},"items":{"type":"array","minItems":1,"maxItems":20,"items":{"oneOf":[{"type":"string","minLength":1,"maxLength":500},{"type":"object","additionalProperties":false,"required":["text"],"properties":{"text":{"type":"string","minLength":1,"maxLength":500},"hint":{"type":"string","maxLength":240}}}]}},"ordered":{"type":"boolean","default":false}}},"chart":{"type":"object","additionalProperties":false,"required":["type","variant","series"],"properties":{"type":{"const":"chart"},"variant":{"type":"string","enum":["line","area","bar","scatter"]},"series":{"type":"array","minItems":1,"maxItems":6,"items":{"type":"object","additionalProperties":false,"required":["name","points"],"properties":{"name":{"type":"string","minLength":1,"maxLength":120},"points":{"type":"array","minItems":1,"maxItems":200,"items":{"type":"object","additionalProperties":false,"required":["x","y"],"properties":{"x":{"oneOf":[{"type":"number"},{"type":"string","maxLength":120}]},"y":{"type":"number"}}}}}}},"stacked":{"type":"boolean","default":false},"smooth":{"type":"boolean","default":true,"description":"Only applies to line and area variants."},"yMin":{"type":"number"},"yMax":{"type":"number"},"legend":{"type":"boolean","default":true}}},"table":{"type":"object","additionalProperties":false,"required":["type","columns","rows"],"properties":{"type":{"const":"table"},"columns":{"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","additionalProperties":false,"required":["key","title"],"properties":{"key":{"$ref":"#/$defs/key"},"title":{"type":"string","minLength":1,"maxLength":120},"align":{"type":"string","enum":["left","center","right"]},"format":{"type":"string","enum":["text","number","integer","percent","date"]}}}},"rows":{"type":"array","maxItems":500,"items":{"type":"object","additionalProperties":{"$ref":"#/$defs/cell"}}},"sortable":{"type":"boolean","default":false},"caption":{"type":"string","maxLength":240},"maxRows":{"type":"integer","minimum":1,"maximum":500,"default":50}}},"form":{"type":"object","additionalProperties":false,"required":["type","fields","submitPrompt"],"properties":{"type":{"const":"form"},"fields":{"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","additionalProperties":false,"required":["key","label","kind"],"properties":{"key":{"$ref":"#/$defs/key"},"label":{"type":"string","minLength":1,"maxLength":120},"kind":{"type":"string","enum":["text","textarea","number","select","checkbox","date"]},"options":{"type":"array","minItems":1,"maxItems":20,"uniqueItems":true,"items":{"type":"string","minLength":1,"maxLength":120}},"value":{"oneOf":[{"type":"string","maxLength":2000},{"type":"number"},{"type":"boolean"}]}},"allOf":[{"if":{"properties":{"kind":{"const":"select"}},"required":["kind"]},"then":{"required":["options"]}}]}},"submitLabel":{"type":"string","minLength":1,"maxLength":80,"default":"提交"},"submitPrompt":{"type":"string","minLength":1,"maxLength":2000},"mode":{"$ref":"#/$defs/actionMode"}}},"buttons":{"type":"object","additionalProperties":false,"required":["type","items"],"properties":{"type":{"const":"buttons"},"items":{"type":"array","minItems":1,"maxItems":4,"items":{"type":"object","additionalProperties":false,"required":["label","prompt"],"properties":{"label":{"type":"string","minLength":1,"maxLength":120},"prompt":{"type":"string","minLength":1,"maxLength":2000},"tone":{"$ref":"#/$defs/tone"},"hint":{"type":"string","maxLength":240}}}},"mode":{"$ref":"#/$defs/actionMode"},"layout":{"type":"string","enum":["row","wrap","stack"],"default":"row"}}},"progress":{"type":"object","additionalProperties":false,"required":["type","items"],"properties":{"type":{"const":"progress"},"items":{"type":"array","minItems":1,"maxItems":8,"items":{"type":"object","additionalProperties":false,"required":["label","value"],"properties":{"label":{"type":"string","minLength":1,"maxLength":120},"value":{"type":"number","minimum":0},"max":{"type":"number","exclusiveMinimum":0},"tone":{"$ref":"#/$defs/tone"}}}},"showValue":{"type":"boolean","default":true}}},"timeline":{"type":"object","additionalProperties":false,"required":["type","items"],"properties":{"type":{"const":"timeline"},"items":{"type":"array","minItems":1,"maxItems":20,"items":{"type":"object","additionalProperties":false,"required":["label"],"properties":{"label":{"type":"string","minLength":1,"maxLength":120},"at":{"type":"string","maxLength":100},"text":{"type":"string","maxLength":1000},"tone":{"$ref":"#/$defs/tone"}}}}}},"divider":{"type":"object","additionalProperties":false,"required":["type"],"properties":{"type":{"const":"divider"},"label":{"type":"string","maxLength":120}}},"code":{"type":"object","additionalProperties":false,"required":["type","text"],"properties":{"type":{"const":"code"},"language":{"type":"string","maxLength":32,"pattern":"^[A-Za-z0-9_+.-]*$"},"text":{"type":"string","minLength":1,"maxLength":20000},"caption":{"type":"string","maxLength":240}}}}};
+const dslSchema = {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"urn:dsh-genui-gallery:dsl:1","title":"dsh-genui-gallery card DSL","description":"Canonical machine-readable contract for version 1 GUI cards. Semantic checks that JSON Schema cannot express are implemented by lib/dsl.js.","$comment":"Semantic checks: duplicate table.columns/form.fields keys; finite numeric values; progress value <= max; configured maxBlocks and maxCardBytes; table maxRows truncation warning; send-mode warnings; stable-id warning for stateful cards.","type":"object","additionalProperties":false,"required":["version","blocks"],"properties":{"version":{"const":1},"title":{"type":"string","maxLength":200},"subtitle":{"type":"string","maxLength":300},"blocks":{"type":"array","minItems":1,"maxItems":24,"items":{"$ref":"#/$defs/block"}},"caption":{"type":"string","maxLength":500},"id":{"type":"string","minLength":1,"maxLength":128,"pattern":"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"}},"$defs":{"tone":{"type":"string","enum":["neutral","info","success","warn","error"],"default":"neutral"},"actionMode":{"type":"string","enum":["draft","send"],"default":"draft"},"key":{"type":"string","minLength":1,"maxLength":80,"pattern":"^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$"},"scalar":{"oneOf":[{"type":"string","maxLength":2000},{"type":"number"},{"type":"boolean"}]},"cell":{"oneOf":[{"$ref":"#/$defs/scalar"},{"type":"null"}]},"block":{"oneOf":[{"$ref":"#/$defs/text"},{"$ref":"#/$defs/callout"},{"$ref":"#/$defs/stats"},{"$ref":"#/$defs/kv"},{"$ref":"#/$defs/list"},{"$ref":"#/$defs/chart"},{"$ref":"#/$defs/table"},{"$ref":"#/$defs/form"},{"$ref":"#/$defs/buttons"},{"$ref":"#/$defs/progress"},{"$ref":"#/$defs/timeline"},{"$ref":"#/$defs/divider"},{"$ref":"#/$defs/code"},{"$ref":"#/$defs/mermaid"}]},"text":{"type":"object","additionalProperties":false,"required":["type","text"],"properties":{"type":{"const":"text"},"text":{"type":"string","minLength":1,"maxLength":4000},"tone":{"$ref":"#/$defs/tone"},"strong":{"type":"boolean","default":false}}},"callout":{"type":"object","additionalProperties":false,"required":["type","text"],"properties":{"type":{"const":"callout"},"title":{"type":"string","maxLength":200},"text":{"type":"string","minLength":1,"maxLength":4000},"tone":{"$ref":"#/$defs/tone"}}},"stats":{"type":"object","additionalProperties":false,"required":["type","items"],"properties":{"type":{"const":"stats"},"items":{"type":"array","minItems":2,"maxItems":4,"items":{"type":"object","additionalProperties":false,"required":["label","value"],"properties":{"label":{"type":"string","minLength":1,"maxLength":120},"value":{"oneOf":[{"type":"number"},{"type":"string","maxLength":80}]},"delta":{"oneOf":[{"type":"number"},{"type":"string","maxLength":80}]},"hint":{"type":"string","maxLength":240}}}}}},"kv":{"type":"object","additionalProperties":false,"required":["type","items"],"properties":{"type":{"const":"kv"},"items":{"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","additionalProperties":false,"required":["k","v"],"properties":{"k":{"type":"string","minLength":1,"maxLength":120},"v":{"$ref":"#/$defs/scalar"}}}},"columns":{"type":"integer","minimum":1,"maximum":4,"default":2}}},"list":{"type":"object","additionalProperties":false,"required":["type","items"],"properties":{"type":{"const":"list"},"items":{"type":"array","minItems":1,"maxItems":20,"items":{"oneOf":[{"type":"string","minLength":1,"maxLength":500},{"type":"object","additionalProperties":false,"required":["text"],"properties":{"text":{"type":"string","minLength":1,"maxLength":500},"hint":{"type":"string","maxLength":240}}}]}},"ordered":{"type":"boolean","default":false}}},"chart":{"type":"object","additionalProperties":false,"required":["type","variant","series"],"properties":{"type":{"const":"chart"},"variant":{"type":"string","enum":["line","area","bar","scatter"]},"series":{"type":"array","minItems":1,"maxItems":6,"items":{"type":"object","additionalProperties":false,"required":["name","points"],"properties":{"name":{"type":"string","minLength":1,"maxLength":120},"points":{"type":"array","minItems":1,"maxItems":200,"items":{"type":"object","additionalProperties":false,"required":["x","y"],"properties":{"x":{"oneOf":[{"type":"number"},{"type":"string","maxLength":120}]},"y":{"type":"number"}}}}}}},"stacked":{"type":"boolean","default":false},"smooth":{"type":"boolean","default":true,"description":"Only applies to line and area variants."},"yMin":{"type":"number"},"yMax":{"type":"number"},"legend":{"type":"boolean","default":true}}},"table":{"type":"object","additionalProperties":false,"required":["type","columns","rows"],"properties":{"type":{"const":"table"},"columns":{"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","additionalProperties":false,"required":["key","title"],"properties":{"key":{"$ref":"#/$defs/key"},"title":{"type":"string","minLength":1,"maxLength":120},"align":{"type":"string","enum":["left","center","right"]},"format":{"type":"string","enum":["text","number","integer","percent","date"]}}}},"rows":{"type":"array","maxItems":500,"items":{"type":"object","additionalProperties":{"$ref":"#/$defs/cell"}}},"sortable":{"type":"boolean","default":false},"caption":{"type":"string","maxLength":240},"maxRows":{"type":"integer","minimum":1,"maximum":500,"default":50}}},"form":{"type":"object","additionalProperties":false,"required":["type","fields","submitPrompt"],"properties":{"type":{"const":"form"},"fields":{"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","additionalProperties":false,"required":["key","label","kind"],"properties":{"key":{"$ref":"#/$defs/key"},"label":{"type":"string","minLength":1,"maxLength":120},"kind":{"type":"string","enum":["text","textarea","number","select","checkbox","date"]},"options":{"type":"array","minItems":1,"maxItems":20,"uniqueItems":true,"items":{"type":"string","minLength":1,"maxLength":120}},"value":{"oneOf":[{"type":"string","maxLength":2000},{"type":"number"},{"type":"boolean"}]}},"allOf":[{"if":{"properties":{"kind":{"const":"select"}},"required":["kind"]},"then":{"required":["options"]}}]}},"submitLabel":{"type":"string","minLength":1,"maxLength":80,"default":"提交"},"submitPrompt":{"type":"string","minLength":1,"maxLength":2000},"mode":{"$ref":"#/$defs/actionMode"}}},"buttons":{"type":"object","additionalProperties":false,"required":["type","items"],"properties":{"type":{"const":"buttons"},"items":{"type":"array","minItems":1,"maxItems":4,"items":{"type":"object","additionalProperties":false,"required":["label","prompt"],"properties":{"label":{"type":"string","minLength":1,"maxLength":120},"prompt":{"type":"string","minLength":1,"maxLength":2000},"tone":{"$ref":"#/$defs/tone"},"hint":{"type":"string","maxLength":240}}}},"mode":{"$ref":"#/$defs/actionMode"},"layout":{"type":"string","enum":["row","wrap","stack"],"default":"row"}}},"progress":{"type":"object","additionalProperties":false,"required":["type","items"],"properties":{"type":{"const":"progress"},"items":{"type":"array","minItems":1,"maxItems":8,"items":{"type":"object","additionalProperties":false,"required":["label","value"],"properties":{"label":{"type":"string","minLength":1,"maxLength":120},"value":{"type":"number","minimum":0},"max":{"type":"number","exclusiveMinimum":0},"tone":{"$ref":"#/$defs/tone"}}}},"showValue":{"type":"boolean","default":true}}},"timeline":{"type":"object","additionalProperties":false,"required":["type","items"],"properties":{"type":{"const":"timeline"},"items":{"type":"array","minItems":1,"maxItems":20,"items":{"type":"object","additionalProperties":false,"required":["label"],"properties":{"label":{"type":"string","minLength":1,"maxLength":120},"at":{"type":"string","maxLength":100},"text":{"type":"string","maxLength":1000},"tone":{"$ref":"#/$defs/tone"}}}}}},"divider":{"type":"object","additionalProperties":false,"required":["type"],"properties":{"type":{"const":"divider"},"label":{"type":"string","maxLength":120}}},"code":{"type":"object","additionalProperties":false,"required":["type","text"],"properties":{"type":{"const":"code"},"language":{"type":"string","maxLength":32,"pattern":"^[A-Za-z0-9_+.-]*$"},"text":{"type":"string","minLength":1,"maxLength":20000},"caption":{"type":"string","maxLength":240}}},"mermaid":{"type":"object","additionalProperties":false,"required":["type","code"],"properties":{"type":{"const":"mermaid"},"code":{"type":"string","minLength":1,"maxLength":20000},"caption":{"type":"string","maxLength":240}}}}};
 const galleryOverview = {"version":1,"id":"gallery-overview","title":"发布健康度","subtitle":"最近 7 天的错误率与请求量","blocks":[{"type":"stats","items":[{"label":"请求量","value":"1.28M","delta":"+12.4%","hint":"相比上周"},{"label":"错误率","value":0.42,"delta":"-0.18%","hint":"越低越好"},{"label":"P95 延迟","value":"184ms","delta":"+8ms"},{"label":"可用性","value":"99.95%","delta":"达标"}]},{"type":"chart","variant":"area","series":[{"name":"请求量","points":[{"x":"周一","y":120},{"x":"周二","y":168},{"x":"周三","y":151},{"x":"周四","y":203},{"x":"周五","y":188},{"x":"周六","y":164},{"x":"周日","y":182}]}],"legend":false},{"type":"table","columns":[{"key":"service","title":"服务"},{"key":"requests","title":"请求量","format":"integer","align":"right"},{"key":"errors","title":"错误率","format":"percent"},{"key":"latency","title":"P95","format":"number"}],"rows":[{"service":"gateway","requests":428000,"errors":0.31,"latency":142},{"service":"chat","requests":356000,"errors":0.48,"latency":184},{"service":"tools","requests":298000,"errors":0.62,"latency":231},{"service":"storage","requests":198000,"errors":0.12,"latency":76}],"sortable":true,"maxRows":50,"caption":"点击列头可在本地排序"}],"caption":"数据为示例，不代表真实服务。"};
 const galleryDecision = {"version":1,"id":"gallery-decision","title":"选择迁移策略","subtitle":"两种路径都需要先做一次完整备份","blocks":[{"type":"callout","title":"建议","text":"如果停机窗口小于 30 分钟，优先选择原地迁移，并准备可重复执行的回滚脚本。","tone":"info"},{"type":"kv","columns":2,"items":[{"k":"预计停机","v":"18 分钟"},{"k":"数据搬迁","v":"在线"},{"k":"回滚窗口","v":"24 小时"},{"k":"需要审批","v":true}]},{"type":"buttons","layout":"wrap","items":[{"label":"原地迁移","prompt":"选择原地迁移。请给出完整迁移脚本、验证清单和回滚步骤。","tone":"success","hint":"停机时间更短"},{"label":"停机迁移","prompt":"选择停机迁移。请给出备份、切换、校验和回滚的完整步骤。","hint":"实现更简单"},{"label":"先看风险","prompt":"请比较原地迁移和停机迁移的主要风险，并给出决策建议。","tone":"info"}]}]};
 const galleryProject = {"version":1,"id":"gallery-project","title":"迁移进度","blocks":[{"type":"progress","showValue":true,"items":[{"label":"资产盘点","value":100,"max":100,"tone":"success"},{"label":"数据迁移","value":68,"max":100,"tone":"info"},{"label":"联调验证","value":35,"max":100,"tone":"warn"},{"label":"上线准备","value":12,"max":100}]},{"type":"timeline","items":[{"label":"项目启动","at":"11 月 2 日","text":"确认范围与负责人","tone":"success"},{"label":"首次迁移","at":"11 月 12 日","text":"完成 68% 数据搬迁","tone":"info"},{"label":"全量验证","at":"11 月 20 日","text":"校验一致性与性能","tone":"warn"},{"label":"正式上线","at":"11 月 27 日","text":"切换流量并观察"}]},{"type":"list","ordered":true,"items":[{"text":"确认回滚责任人","hint":"发布负责人"},{"text":"完成压测基线","hint":"性能小组"},{"text":"通知业务方停机窗口"}]}]};
 const galleryReference = {"version":1,"id":"gallery-reference","title":"本地运行配置","blocks":[{"type":"text","text":"以下配置适用于开发环境。生产环境请通过密钥管理服务注入凭据。","tone":"neutral","strong":true},{"type":"divider","label":"配置示例"},{"type":"code","language":"json","caption":"config.json","text":"{\n  \"profile\": \"desktop\",\n  \"port\": 5173,\n  \"charts\": true\n}"},{"type":"callout","title":"安全提示","text":"不要把访问令牌提交到版本库。","tone":"warn"}],"caption":"代码仅作为纯文本展示。"};
 const galleryCharts = {"version":1,"id":"gallery-charts","title":"图表边界示例","subtitle":"折线、面积、柱状和散点","blocks":[{"type":"chart","variant":"line","smooth":true,"series":[{"name":"本周","points":[{"x":0,"y":-2},{"x":1,"y":0},{"x":2,"y":4},{"x":3,"y":2}]},{"name":"上周","points":[{"x":0,"y":-1},{"x":1,"y":1},{"x":2,"y":2},{"x":3,"y":5}]}]},{"type":"chart","variant":"bar","series":[{"name":"完成","points":[{"x":"设计","y":8},{"x":"开发","y":6},{"x":"测试","y":3}]},{"name":"剩余","points":[{"x":"设计","y":2},{"x":"开发","y":4},{"x":"测试","y":7}]}],"stacked":true},{"type":"chart","variant":"scatter","series":[{"name":"样本","points":[{"x":1,"y":2},{"x":2,"y":5},{"x":4,"y":3},{"x":7,"y":8}]}],"legend":false}]};
 const galleryForm = {"version":1,"id":"gallery-form","title":"生成部署方案","subtitle":"填写后回填到输入框，不会直接发送","blocks":[{"type":"form","mode":"draft","submitLabel":"生成方案","submitPrompt":"请根据以下参数生成一套可执行的部署方案，包含 prerequisites、steps、verification 和 rollback：","fields":[{"key":"name","label":"项目名称","kind":"text","value":"dsh-my-plugin"},{"key":"profile","label":"运行环境","kind":"select","options":["desktop","server","edge"],"value":"desktop"},{"key":"port","label":"端口","kind":"number","value":5173},{"key":"charts","label":"启用图表","kind":"checkbox","value":true},{"key":"release","label":"发布日期","kind":"date","value":"2026-11-27"},{"key":"notes","label":"补充说明","kind":"textarea","value":"需要兼容 Node 24。"}]},{"type":"table","columns":[{"key":"item","title":"检查项"},{"key":"status","title":"状态"}],"rows":[{"item":"备份数据库","status":"pending"},{"item":"准备回滚镜像","status":"ready"}],"caption":"示例检查清单"}]};
+const galleryDiagram = {"version":1,"id":"gallery-diagram","title":"请求处理架构与流程","subtitle":"网关鉴权、缓存与后端服务流转","blocks":[{"type":"mermaid","code":"flowchart LR\n  Client[客户端] --> Gateway[API 网关]\n  Gateway --> Auth{鉴权}\n  Auth -- 失败 --> Reject[401 拒绝]\n  Auth -- 通过 --> Cache[(Redis 缓存)]\n  Cache -- 命中 --> Resp[返回结果]\n  Cache -- 未命中 --> Service[业务服务] --> DB[(主数据库)] --> Resp","caption":"核心请求链路示意图"},{"type":"kv","columns":3,"items":[{"k":"缓存命中率","v":"92.4%"},{"k":"鉴权耗时","v":"4ms"},{"k":"降级策略","v":"只读回源"}]}]};
 
 const DSL_VERSION = 1;
 const DEFAULT_MAX_BLOCKS = 24;
@@ -21,6 +22,7 @@ const galleryCards = [
   galleryReference,
   galleryCharts,
   galleryForm,
+  galleryDiagram,
 ];
 
 const blockRefs = dslSchema.$defs.block.oneOf;
@@ -183,7 +185,11 @@ function validateSchemaValue(value, schema = dslSchema, path = '', root = dslSch
       const properties = node.properties || {};
       Object.keys(current).forEach((key) => {
         if (Object.hasOwn(properties, key)) visit(current[key], properties[key], childPath(currentPath, key));
-        else if (node.additionalProperties === false) errors.push({ path: childPath(currentPath, key), message: `Unknown field "${key}".` });
+        else if (node.additionalProperties === false) {
+          const blockType = typeof node.properties?.type?.const === 'string' ? node.properties.type.const : '';
+          const allowed = blockType ? ` Allowed fields for ${blockType}: ${Object.keys(properties).join(', ')}.` : '';
+          errors.push({ path: childPath(currentPath, key), message: `Unknown field "${key}".${allowed}` });
+        }
         else if (node.additionalProperties && typeof node.additionalProperties === 'object') visit(current[key], node.additionalProperties, childPath(currentPath, key));
       });
     }
@@ -257,6 +263,9 @@ function validateCard(card, config = {}) {
           errors.push({ path: `${path}.items[${itemIndex}].value`, message: `Must not exceed max (${max}).` });
         }
       });
+    }
+    if (block.type === 'mermaid' && typeof block.code === 'string' && !block.code.trim()) {
+      errors.push({ path: `${path}.code`, message: 'Must not be empty or whitespace.' });
     }
   });
   let bytes = 0;
@@ -433,6 +442,17 @@ function attachValue(state, frame, value) {
   else frame.value[frame.pendingKey] = value;
 }
 
+function closeFrame(state, frame) {
+  state.stack.pop();
+  state.pos += 1;
+  const parent = state.stack[state.stack.length - 1];
+  if (parent) attachValue(state, parent, frame.value);
+  else {
+    state.root = frame.value;
+    state.rootSet = true;
+  }
+}
+
 function consumeStream(state) {
   while (true) {
     while (/\s/.test(state.text[state.pos] || '')) state.pos += 1;
@@ -455,14 +475,7 @@ function consumeStream(state) {
       if (frame.state === 'keyOrEnd' || frame.state === 'key') {
         if (state.text[state.pos] === '}') {
           if (frame.state === 'key') throw new Error('Trailing comma in object.');
-          state.stack.pop();
-          state.pos += 1;
-          const parent = state.stack[state.stack.length - 1];
-          if (parent) attachValue(state, parent, frame.value);
-          else {
-            state.root = frame.value;
-            state.rootSet = true;
-          }
+          closeFrame(state, frame);
           continue;
         }
         if (state.text[state.pos] === undefined) return;
@@ -493,14 +506,7 @@ function consumeStream(state) {
       }
       if (frame.state === 'commaOrEnd') {
         if (state.text[state.pos] === '}') {
-          state.stack.pop();
-          state.pos += 1;
-          const parent = state.stack[state.stack.length - 1];
-          if (parent) attachValue(state, parent, frame.value);
-          else {
-            state.root = frame.value;
-            state.rootSet = true;
-          }
+          closeFrame(state, frame);
           continue;
         }
         if (state.text[state.pos] === ',') {
@@ -514,14 +520,7 @@ function consumeStream(state) {
     } else {
       if (frame.state === 'valueOrEnd' || frame.state === 'value') {
         if (frame.state === 'valueOrEnd' && state.text[state.pos] === ']') {
-          state.stack.pop();
-          state.pos += 1;
-          const parent = state.stack[state.stack.length - 1];
-          if (parent) attachValue(state, parent, frame.value);
-          else {
-            state.root = frame.value;
-            state.rootSet = true;
-          }
+          closeFrame(state, frame);
           continue;
         }
         const read = readStreamValue(state);
@@ -534,14 +533,7 @@ function consumeStream(state) {
       }
       if (frame.state === 'commaOrEnd') {
         if (state.text[state.pos] === ']') {
-          state.stack.pop();
-          state.pos += 1;
-          const parent = state.stack[state.stack.length - 1];
-          if (parent) attachValue(state, parent, frame.value);
-          else {
-            state.root = frame.value;
-            state.rootSet = true;
-          }
+          closeFrame(state, frame);
           continue;
         }
         if (state.text[state.pos] === ',') {
@@ -564,10 +556,11 @@ function streamCandidate(state) {
   }
   if (root !== null && typeof root === 'object' && !Array.isArray(root)) {
     if (typeof root.type === 'string' && blockTypes.has(root.type)) {
+      if (!state.rootSet) return { card: null, title: '' };
       const validation = validateCard({ version: DSL_VERSION, blocks: [root] });
       return validation.ok
         ? { card: { version: DSL_VERSION, blocks: [root] }, title: '' }
-        : { card: null, title: '', invalid: state.rootSet, errors: validation.errors };
+        : { card: null, title: '', invalid: true, errors: validation.errors };
     }
     let blocks = Array.isArray(root.blocks) ? root.blocks : [];
     if (!blocks.length && !state.rootSet && state.stack[0]?.kind === 'object' && state.stack[0]?.pendingKey === 'blocks' && state.stack[1]?.kind === 'array') {
@@ -603,10 +596,10 @@ function parseCardStream(code, previous, options = {}) {
   }
   const candidate = streamCandidate(state);
   if (candidate.invalid) {
-    const validation = validateCard(candidate.card, options);
-    if (!validation.ok) {
-      state.error = validation.errors[0];
-      return { status: 'error', card: state.lastGood, title: candidate.title || '', errors: validation.errors, state };
+    const candidateErrors = candidate.errors?.length ? candidate.errors : validateCard(candidate.card, options).errors;
+    if (candidateErrors.length) {
+      state.error = candidateErrors[0];
+      return { status: 'error', card: state.lastGood, title: candidate.title || '', errors: candidateErrors, state };
     }
   }
   if (candidate.card) {
@@ -669,6 +662,7 @@ function getSpec(config = {}) {
       'all numbers must be finite',
       'progress item value must not exceed max',
       'select fields require options',
+      'mermaid block code must contain non-whitespace text',
       'table rows beyond maxRows are truncated with a warning',
       'send mode and stateful cards without id produce warnings',
     ],
@@ -690,21 +684,18 @@ function promptText(mode = 'standard', config = {}) {
   const maxBlocks = config.maxBlocks ?? DEFAULT_MAX_BLOCKS;
   const maxCardBytes = config.maxCardBytes ?? DEFAULT_MAX_CARD_BYTES;
   const rules = [
-    'Prose remains the default. Use a card only when structure, local interaction, or a chart materially helps.',
-    'The default card path is a fenced ```gui block containing one JSON card object; do not wrap it in a Markdown table.',
+    'Prose remains the default. Use a card only when structure, local interaction, a chart, or a diagram materially helps; the default path is one JSON card object in a fenced ```gui block. For standalone flowcharts, architecture diagrams, sequence/state/ER/class diagrams, you may also write a standard ```mermaid fence directly (rendered as SVG) or embed a mermaid block inside a ```gui card.',
+    `Card shape: {"version":1,"title":"optional","subtitle":"optional","blocks":[...],"caption":"optional","id":"optional"}. Use 1..${maxBlocks} blocks and at most ${maxCardBytes} normalized UTF-8 bytes.`,
     'Use render_ui only when you want same-turn validation before showing the card. A rejected card is not rendered.',
-    'Card shape: {"version":1,"title":"optional","subtitle":"optional","blocks":[...],"caption":"optional","id":"optional"}.',
-    `Use 1..${maxBlocks} blocks. The normalized card must fit ${maxCardBytes} UTF-8 bytes.`,
-    'Use only the documented fields and enum values. JSON must be valid; no comments or trailing commas.',
-    'Render all model-authored text literally. Buttons and form submitPrompt must be the complete next user message, including context.',
-    'Give form and sortable-table cards a stable id when their local state should survive remounts.',
+    'Use only documented fields and enum values. JSON must be valid with no comments or trailing commas, and all model-authored text is rendered literally.',
+    'Place id only on the card object, never inside a block. Give form and sortable-table cards a stable card-level id when local state should survive remounts. Buttons and form submitPrompt must contain the complete next user message, including context.',
     'mode defaults to draft. Use send only for an unambiguous, reversible choice; it may be downgraded to draft.',
   ];
   const miniExample = '{"version":1,"title":"迁移方式","blocks":[{"type":"buttons","items":[{"label":"原地迁移","prompt":"选择原地迁移。请给出迁移脚本和回滚步骤。"}]}]}';
   let text = [
     '# GenUI Gallery',
     '',
-    'Write cards as ```gui fenced JSON. Keep ordinary answers as prose.',
+    'Write cards as ```gui fenced JSON, and flowcharts/architecture diagrams as ```mermaid fences (or a mermaid block inside ```gui). Keep ordinary answers as prose.',
     '',
     '```gui',
     miniExample,
@@ -717,7 +708,7 @@ function promptText(mode = 'standard', config = {}) {
   text += '\n## Interaction\nDraft inserts into the current composer without replacing it. Send submits only when the composer and attachments are empty; otherwise it becomes draft. Table sorting and form editing are local and do not call the model.\n';
   if (mode === 'plus') {
     text += '\n## Gallery examples\n';
-    text += galleryCards.slice(0, 4).map((card) => `- ${card.id}: ${JSON.stringify(card)}`).join('\n');
+    text += galleryCards.map((card) => `- ${card.id}: ${JSON.stringify(card)}`).join('\n');
     text += `\n\n## Stable card ids\n${galleryCards.map((card) => card.id).join(', ')}\n`;
   }
   return text;
@@ -750,7 +741,8 @@ function StatsRenderer({ block }) {
 
 function KvRenderer({ block }) {
   const h = React.createElement;
-  return h('dl', { className: 'dsh-genui-kv', style: { '--dsh-genui-columns': block.columns || 2 } }, block.items.map((item, index) =>
+  const columns = block.columns || 2;
+  return h('dl', { className: `dsh-genui-kv dsh-genui-kv-columns-${columns}` }, block.items.map((item, index) =>
     h('div', { className: 'dsh-genui-kv-item', key: index }, h('dt', null, item.k), h('dd', null, String(item.v)))));
 }
 
@@ -807,22 +799,40 @@ function CodeRenderer({ block }) {
 }
 
 
-function niceStep(range, targetTicks = 5) {
-  if (!Number.isFinite(range) || range <= 0) return 1;
+function tickScale(min, max, step, expand) {
+  const first = (expand ? Math.floor(min / step) : Math.ceil(min / step)) * step;
+  const last = (expand ? Math.ceil(max / step) : Math.floor(max / step)) * step;
+  const intervals = last < first ? -1 : Math.round((last - first) / step);
+  return { min: first, max: last, count: intervals + 1 };
+}
+
+function materializeTicks(scale, step) {
+  return Array.from({ length: scale.count }, (_, index) => Number((scale.min + index * step).toPrecision(12)));
+}
+
+function niceScale(min, max, targetTicks = 5) {
+  if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) return { min, max, ticks: min === max ? [min] : [] };
+  const range = max - min;
   const rough = range / Math.max(1, targetTicks - 1);
+  if (!Number.isFinite(rough) || rough <= 0) return { min, max, ticks: [min, max] };
   const power = 10 ** Math.floor(Math.log10(rough));
-  const fraction = rough / power;
-  const nice = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10;
-  return nice * power;
+  const steps = [1, 2, 2.5, 5, 10].map((factor) => factor * power);
+  let best = null;
+  for (const expand of [false, true]) {
+    for (const step of steps) {
+      const scale = tickScale(min, max, step, expand);
+      if (scale.count < 4 || scale.count > 6) continue;
+      const expansion = expand ? (min - scale.min) + (scale.max - max) : 0;
+      const score = Math.abs(scale.count - targetTicks) + expansion / range;
+      if (!best || score < best.score) best = { ...scale, step, score };
+    }
+    if (best) return { min: expand ? best.min : min, max: expand ? best.max : max, ticks: materializeTicks(best, best.step) };
+  }
+  return { min, max, ticks: [min, max] };
 }
 
 function niceTicks(min, max, targetTicks = 5) {
-  if (min === max) return [min];
-  const step = niceStep(max - min, targetTicks);
-  const first = Math.ceil(min / step) * step;
-  const ticks = [];
-  for (let value = first; value <= max + step * 0.001 && ticks.length < 12; value += step) ticks.push(Number(value.toPrecision(12)));
-  return ticks;
+  return niceScale(min, max, targetTicks).ticks;
 }
 
 function formatTick(value) {
@@ -853,12 +863,63 @@ function linearPath(points) {
   return points.map((point, index) => `${index ? 'L' : 'M'} ${point[0]} ${point[1]}`).join(' ');
 }
 
+function getChartYDomain(block) {
+  const allPoints = block.series.flatMap((series) => series.points);
+  let values = allPoints.map((point) => point.y);
+  if (block.variant === 'bar') {
+    values = [0, ...values];
+    if (block.stacked) {
+      const totals = new Map();
+      for (const point of allPoints) {
+        const key = String(point.x);
+        const total = totals.get(key) || { positive: 0, negative: 0 };
+        if (point.y >= 0) total.positive += point.y;
+        else total.negative += point.y;
+        totals.set(key, total);
+      }
+      values = [0, ...[...totals.values()].flatMap((total) => [total.positive, total.negative])];
+    }
+  }
+  let dataMin = Math.min(...values);
+  let dataMax = Math.max(...values);
+  if (dataMin === dataMax) {
+    const padding = dataMin === 0 ? 1 : Math.abs(dataMin) * 0.08 || 1;
+    dataMin -= padding;
+    dataMax += padding;
+  } else {
+    const padding = (dataMax - dataMin) * 0.08;
+    dataMin -= padding;
+    dataMax += padding;
+  }
+  return { dataMin, dataMax };
+}
+
+function useChartWidth() {
+  const ref = React.useRef(null);
+  const [width, setWidth] = React.useState(720);
+  React.useEffect(() => {
+    const element = ref.current;
+    if (!element) return undefined;
+    const update = (entries) => {
+      const entry = Array.isArray(entries) ? entries[0] : entries;
+      const next = Math.round(entry?.contentRect?.width ?? element.getBoundingClientRect().width);
+      if (next > 0) setWidth(Math.max(240, next));
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width];
+}
+
 function ChartRenderer({ block }) {
   const h = React.createElement;
   const clipId = `dsh-genui-clip-${React.useId().replace(/[^A-Za-z0-9_-]/g, '')}`;
-  const width = 720;
-  const height = 300;
-  const margin = { top: 18, right: 18, bottom: 44, left: 62 };
+  const [figureRef, width] = useChartWidth();
+  const height = Math.max(180, Math.min(220, Math.round(width * 0.3)));
+  const margin = { top: 14, right: 16, bottom: 38, left: 54 };
   const plotWidth = width - margin.left - margin.right;
   const plotHeight = height - margin.top - margin.bottom;
   const allPoints = block.series.flatMap((series) => series.points);
@@ -875,34 +936,29 @@ function ChartRenderer({ block }) {
       xMax += 0.5;
     }
   }
-  const yValues = allPoints.map((point) => point.y);
-  let dataMin = Math.min(...yValues);
-  let dataMax = Math.max(...yValues);
-  if (dataMin === dataMax) {
-    const padding = dataMin === 0 ? 1 : Math.abs(dataMin) * 0.08 || 1;
-    dataMin -= padding;
-    dataMax += padding;
-  } else {
-    const padding = (dataMax - dataMin) * 0.08;
-    dataMin -= padding;
-    dataMax += padding;
-  }
+  const { dataMin, dataMax } = getChartYDomain(block);
   const yMin = block.yMin ?? dataMin;
   const yMax = block.yMax ?? dataMax;
   const safeYMin = Number.isFinite(yMin) ? yMin : dataMin;
   const safeYMax = Number.isFinite(yMax) && yMax > safeYMin ? yMax : dataMax;
+  const yDomain = niceScale(safeYMin, safeYMax, 5);
+  const xDomain = numericX ? niceScale(xMin, xMax, 6) : null;
   const xScale = (value) => {
     if (!numericX) {
       const index = Math.max(0, xLabels.indexOf(String(value)));
       return margin.left + (allX.length <= 1 ? plotWidth / 2 : (index + 0.5) * (plotWidth / allX.length));
     }
-    return margin.left + ((value - xMin) / (xMax - xMin)) * plotWidth;
+    return margin.left + ((value - xDomain.min) / (xDomain.max - xDomain.min)) * plotWidth;
   };
-  const yScale = (value) => margin.top + ((safeYMax - value) / (safeYMax - safeYMin)) * plotHeight;
-  const yTicks = niceTicks(safeYMin, safeYMax, 5);
-  const xTicks = numericX
-    ? niceTicks(xMin, xMax, 6).map((value) => ({ value, label: formatTick(value) }))
-    : xLabels.map((label, index) => ({ value: index, label })).filter((_, index, labels) => labels.length <= 8 || index % Math.ceil(labels.length / 8) === 0);
+  const yScale = (value) => margin.top + ((yDomain.max - value) / (yDomain.max - yDomain.min)) * plotHeight;
+  const yTicks = yDomain.ticks;
+  const maxXTicks = Math.max(2, Math.min(8, Math.floor(plotWidth / 64)));
+  const tickLabels = numericX
+    ? xDomain.ticks.map((value) => ({ value, label: formatTick(value) }))
+    : xLabels.map((label, index) => ({ value: index, label }));
+  const xTicks = tickLabels.length <= maxXTicks
+    ? tickLabels
+    : Array.from({ length: maxXTicks }, (_, index) => tickLabels[Math.round(index * (tickLabels.length - 1) / (maxXTicks - 1))]);
   const zeroY = yScale(0);
   const baseline = Math.max(margin.top, Math.min(margin.top + plotHeight, zeroY));
   const seriesPaths = block.series.map((series) => series.points.map((point) => [xScale(point.x), yScale(point.y)]));
@@ -974,7 +1030,7 @@ function ChartRenderer({ block }) {
     });
   }
 
-  return h('figure', { className: 'dsh-genui-chart' },
+  return h('figure', { className: 'dsh-genui-chart', ref: figureRef },
     h('svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': summary, className: 'dsh-genui-chart-svg' },
       h('g', { clipPath: `url(#${clipId})` }, marks),
       children),
@@ -1040,7 +1096,7 @@ function TableRenderer({ block, ctx }) {
           return h('th', {
             key: column.key,
             scope: 'col',
-            style: { textAlign: align },
+            className: `dsh-genui-table-align-${align}`,
             'aria-sort': block.sortable ? (active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined,
           }, block.sortable
             ? h('button', { type: 'button', className: 'dsh-genui-sort', onClick: () => toggleSort(column.key), 'aria-label': `按${column.title}${active && sort.dir === 'asc' ? '降序' : '升序'}排序` },
@@ -1051,7 +1107,7 @@ function TableRenderer({ block, ctx }) {
         h('tbody', null, visibleRows.map((row, rowIndex) => h('tr', { key: rowIndex }, block.columns.map((column) => {
           const numeric = column.format === 'number' || column.format === 'integer' || column.format === 'percent';
           const align = column.align || (numeric ? 'right' : 'left');
-          return h('td', { key: column.key, style: { textAlign: align }, className: numeric ? 'dsh-genui-numeric' : undefined }, formatCell(row[column.key], column.format));
+          return h('td', { key: column.key, className: `dsh-genui-table-align-${align}${numeric ? ' dsh-genui-numeric' : ''}` }, formatCell(row[column.key], column.format));
         }))))),
     block.rows.length > maxRows ? h('div', { className: 'dsh-genui-table-note' }, `显示 ${visibleRows.length} / ${block.rows.length} 行`) : null));
 }
@@ -1110,6 +1166,560 @@ function ButtonsRenderer({ block, ctx }) {
 }
 
 
+const MAX_MERMAID_CODE_CHARS = 20000;
+
+const MERMAID_FORBIDDEN_TAGS = new Set([
+  'script',
+  'iframe',
+  'object',
+  'embed',
+  'applet',
+  'meta',
+  'link',
+  'base',
+  'form',
+  'input',
+  'button',
+  'textarea',
+  'select',
+  'audio',
+  'video',
+  'animate',
+  'animatemotion',
+  'animatetransform',
+  'set',
+  'mpath',
+  'discard',
+]);
+
+const MERMAID_URL_ATTRS = new Set([
+  'href',
+  'src',
+  'action',
+  'formaction',
+  'poster',
+  'background',
+  'srcset',
+  'ping',
+  'data',
+]);
+
+const MERMAID_CSS_URL_ATTRS = new Set([
+  'style',
+  'fill',
+  'stroke',
+  'filter',
+  'clip-path',
+  'mask',
+  'marker-start',
+  'marker-mid',
+  'marker-end',
+  'cursor',
+  'shape-inside',
+  'shape-subtract',
+]);
+
+const MERMAID_SECURE_KEYS = [
+  'secure',
+  'securityLevel',
+  'startOnLoad',
+  'maxTextSize',
+  'suppressErrorRendering',
+  'maxEdges',
+  'themeCSS',
+  'themeVariables',
+  'fontFamily',
+  'htmlLabels',
+  'flowchart',
+  'sequence',
+  'architecture',
+  'logLevel',
+];
+
+let mermaidLoader = null;
+let mermaidPromise = null;
+let mermaidInitTheme = null;
+let mermaidRenderQueue = Promise.resolve();
+let mermaidRenderSeq = 0;
+let mermaidThemeHint = null;
+const mermaidThemeListeners = new Set();
+
+function setMermaidLoader(loader) {
+  mermaidLoader = typeof loader === 'function' ? loader : null;
+  mermaidPromise = null;
+  mermaidInitTheme = null;
+}
+
+function setMermaidThemeHint(colorScheme) {
+  const next = colorScheme === 'dark' || colorScheme === 'light' ? colorScheme : null;
+  if (mermaidThemeHint === next) return;
+  mermaidThemeHint = next;
+  mermaidThemeListeners.forEach((listener) => listener());
+}
+
+function detectMermaidTheme() {
+  if (mermaidThemeHint === 'dark' || mermaidThemeHint === 'light') return mermaidThemeHint;
+  if (typeof document !== 'undefined') {
+    const body = document.body;
+    if (body?.hasAttribute?.('data-ds-dark-theme')) return 'dark';
+    const root = document.documentElement;
+    if (root) {
+      const attrTheme = (root.getAttribute('data-theme') || root.getAttribute('data-color-scheme') || '').toLowerCase();
+      if (attrTheme.includes('dark') && !attrTheme.includes('light')) return 'dark';
+      if (attrTheme.includes('light') && !attrTheme.includes('dark')) return 'light';
+      if (root.classList?.contains('dark')) return 'dark';
+      if (root.classList?.contains('light')) return 'light';
+      if (typeof getComputedStyle === 'function') {
+        const scheme = (getComputedStyle(root).colorScheme || '').trim().toLowerCase();
+        if (scheme === 'dark') return 'dark';
+        if (scheme === 'light') return 'light';
+      }
+    }
+  }
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    if (window.matchMedia('(prefers-color-scheme: dark)').matches) return 'dark';
+  }
+  return 'light';
+}
+
+function useMermaidTheme() {
+  const [theme, setTheme] = React.useState(detectMermaidTheme);
+  React.useEffect(() => {
+    const update = () => setTheme(detectMermaidTheme());
+    mermaidThemeListeners.add(update);
+    let observer;
+    if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
+      observer = new MutationObserver(update);
+      if (document.documentElement) {
+        observer.observe(document.documentElement, {
+          attributes: true,
+          attributeFilter: ['data-theme', 'data-color-scheme', 'class', 'style'],
+        });
+      }
+      if (document.body) {
+        observer.observe(document.body, {
+          attributes: true,
+          attributeFilter: ['data-ds-dark-theme', 'data-theme', 'class'],
+        });
+      }
+    }
+    const media = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-color-scheme: dark)')
+      : null;
+    if (media?.addEventListener) media.addEventListener('change', update);
+    update();
+    return () => {
+      mermaidThemeListeners.delete(update);
+      observer?.disconnect();
+      if (media?.removeEventListener) media.removeEventListener('change', update);
+    };
+  }, []);
+  return theme;
+}
+
+function isSafeMermaidHref(value) {
+  const trimmed = String(value || '').trim();
+  return trimmed === '' || /^#[A-Za-z0-9_.:-]+$/.test(trimmed);
+}
+
+function decodeCssEscapes(text) {
+  return String(text || '').replace(/\\([0-9a-fA-F]{1,6}[ \t\r\n\f]?|[^\r\n\f])/g, (_match, seq) => {
+    if (/^[0-9a-fA-F]/.test(seq)) {
+      const codePoint = Number.parseInt(seq.trim(), 16);
+      if (Number.isFinite(codePoint) && codePoint > 0 && codePoint <= 0x10ffff) {
+        try {
+          return String.fromCodePoint(codePoint);
+        } catch {
+          return '';
+        }
+      }
+      return '';
+    }
+    return seq;
+  });
+}
+
+function skipCssQuoted(source, start) {
+  const quote = source[start];
+  let index = start + 1;
+  while (index < source.length) {
+    if (source[index] === '\\') {
+      index += 2;
+      continue;
+    }
+    if (source[index] === quote) return index + 1;
+    index += 1;
+  }
+  return source.length;
+}
+
+function findCssCallEnd(source, openParenIndex) {
+  let depth = 1;
+  let index = openParenIndex + 1;
+  while (index < source.length && depth > 0) {
+    const ch = source[index];
+    if (ch === '"' || ch === "'") {
+      index = skipCssQuoted(source, index);
+      continue;
+    }
+    if (ch === '\\') {
+      index += 2;
+      continue;
+    }
+    if (ch === '(') depth += 1;
+    else if (ch === ')') depth -= 1;
+    index += 1;
+  }
+  return index;
+}
+
+function stripCssAtImport(source) {
+  let result = '';
+  let index = 0;
+  while (index < source.length) {
+    const ch = source[index];
+    if (ch === '"' || ch === "'") {
+      const end = skipCssQuoted(source, index);
+      result += source.slice(index, end);
+      index = end;
+      continue;
+    }
+    if (ch === '@' && /^@import(?![A-Za-z0-9_-])/i.test(source.slice(index))) {
+      index += 7;
+      while (index < source.length) {
+        if (source[index] === '"' || source[index] === "'") {
+          index = skipCssQuoted(source, index);
+          continue;
+        }
+        if (source[index] === ';') {
+          index += 1;
+          break;
+        }
+        if (source[index] === '}') break;
+        index += 1;
+      }
+      continue;
+    }
+    result += ch;
+    index += 1;
+  }
+  return result;
+}
+
+function sanitizeMermaidCss(cssText) {
+  const normalized = stripCssAtImport(decodeCssEscapes(cssText))
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/javascript\s*:/gi, '')
+    .replace(/-moz-binding\s*:[^;}\n]*/gi, '');
+  let result = '';
+  let index = 0;
+  while (index < normalized.length) {
+    const ch = normalized[index];
+    if (ch === '"' || ch === "'") {
+      const end = skipCssQuoted(normalized, index);
+      result += normalized.slice(index, end);
+      index = end;
+      continue;
+    }
+    const rest = normalized.slice(index);
+    const fnMatch = rest.match(/^(url|-webkit-image-set|image-set|expression)\s*\(/i);
+    if (fnMatch) {
+      const fnName = fnMatch[1].toLowerCase();
+      const openParen = index + fnMatch[0].length - 1;
+      const closeEnd = findCssCallEnd(normalized, openParen);
+      if (fnName === 'url') {
+        const inner = normalized.slice(openParen + 1, Math.max(openParen + 1, closeEnd - 1)).trim();
+        const unquoted = (inner.startsWith('"') && inner.endsWith('"')) || (inner.startsWith("'") && inner.endsWith("'"))
+          ? inner.slice(1, -1).trim()
+          : inner;
+        result += isSafeMermaidHref(unquoted) && unquoted.startsWith('#') ? `url(${unquoted})` : 'none';
+      } else {
+        result += 'none';
+      }
+      index = closeEnd;
+      continue;
+    }
+    result += ch;
+    index += 1;
+  }
+  return result;
+}
+
+function sanitizeMermaidAttributes(element) {
+  const attrs = Array.from(element.attributes || []);
+  for (const attr of attrs) {
+    const name = String(attr.name || '').toLowerCase();
+    const local = String(attr.localName || name.split(':').pop() || '').toLowerCase();
+    const value = attr.value || '';
+    if (name.startsWith('on') || local.startsWith('on')) {
+      element.removeAttribute(attr.name);
+    } else if (MERMAID_URL_ATTRS.has(local)) {
+      if (local !== 'href' || !isSafeMermaidHref(value)) element.removeAttribute(attr.name);
+    } else if (MERMAID_CSS_URL_ATTRS.has(local)) {
+      const cleaned = sanitizeMermaidCss(value);
+      if (cleaned !== value) element.setAttribute(attr.name, cleaned);
+    }
+  }
+}
+
+function sanitizeMermaidSvgElement(svgElement) {
+  if (!svgElement) return null;
+  sanitizeMermaidAttributes(svgElement);
+  const walk = (node) => {
+    const children = Array.from(node.childNodes || []);
+    for (const child of children) {
+      if (child.nodeType !== 1) continue;
+      const tag = String(child.localName || child.tagName || '').toLowerCase();
+      if (MERMAID_FORBIDDEN_TAGS.has(tag)) {
+        child.remove();
+        continue;
+      }
+      if (tag === 'style') {
+        child.textContent = sanitizeMermaidCss(child.textContent);
+      }
+      sanitizeMermaidAttributes(child);
+      walk(child);
+    }
+  };
+  walk(svgElement);
+  return svgElement;
+}
+
+function parseSanitizedSvg(svgMarkup, ariaLabel) {
+  if (typeof DOMParser === 'undefined') throw new Error('DOMParser is unavailable in this environment.');
+  const parser = new DOMParser();
+  let doc = parser.parseFromString(svgMarkup, 'image/svg+xml');
+  let svg = doc.documentElement;
+  if (!svg || String(svg.localName || svg.tagName || '').toLowerCase() !== 'svg' || doc.querySelector('parsererror')) {
+    doc = parser.parseFromString(svgMarkup, 'text/html');
+    svg = doc.querySelector('svg');
+  }
+  if (!svg) throw new Error('Mermaid did not return an SVG element.');
+  sanitizeMermaidSvgElement(svg);
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', ariaLabel || 'Mermaid diagram');
+  svg.classList.add('dsh-genui-mermaid-svg');
+  return svg;
+}
+
+function readSvgBaseWidth(svg) {
+  const viewBox = svg.getAttribute('viewBox');
+  if (viewBox) {
+    const parts = viewBox.trim().split(/[\s,]+/).map(Number);
+    if (parts.length === 4 && Number.isFinite(parts[2]) && parts[2] > 0) return parts[2];
+  }
+  const attrWidth = Number.parseFloat(svg.getAttribute('width') || '');
+  if (Number.isFinite(attrWidth) && attrWidth > 0) return attrWidth;
+  if (typeof svg.getBoundingClientRect === 'function') {
+    const rectWidth = svg.getBoundingClientRect().width;
+    if (Number.isFinite(rectWidth) && rectWidth > 0) return rectWidth;
+  }
+  return 0;
+}
+
+function applySvgZoom(container, zoom) {
+  const svg = container?.querySelector?.('svg.dsh-genui-mermaid-svg');
+  if (!svg) return;
+  if (zoom === 1) {
+    svg.style.width = '';
+    svg.style.maxWidth = '100%';
+    svg.style.height = 'auto';
+    return;
+  }
+  let baseWidth = Number.parseFloat(svg.dataset?.baseWidth || '');
+  if (!Number.isFinite(baseWidth) || baseWidth <= 0) {
+    baseWidth = readSvgBaseWidth(svg);
+    if (baseWidth > 0 && svg.dataset) svg.dataset.baseWidth = String(baseWidth);
+  }
+  if (baseWidth > 0) {
+    svg.style.width = `${Math.round(baseWidth * zoom)}px`;
+    svg.style.maxWidth = 'none';
+    svg.style.height = 'auto';
+  }
+}
+
+function stripUnsafeMermaidDirectives(code) {
+  return String(code || '').replace(/%%\{[\s\S]*?\}%%/g, '');
+}
+
+async function resolveMermaidApi() {
+  if (mermaidLoader) {
+    const loaded = await mermaidLoader();
+    const api = loaded?.default || loaded?.mermaid || loaded;
+    if (api && typeof api.render === 'function') return api;
+  }
+  if (globalThis.mermaid && typeof globalThis.mermaid.render === 'function') return globalThis.mermaid;
+  throw new Error('Mermaid runtime chunk is unavailable.');
+}
+
+function loadMermaid() {
+  if (!mermaidPromise) {
+    mermaidPromise = resolveMermaidApi().catch((error) => {
+      mermaidPromise = null;
+      throw error;
+    });
+  }
+  return mermaidPromise;
+}
+
+function removeMermaidTempNode(renderId) {
+  if (typeof document === 'undefined') return;
+  const temp = document.getElementById(`d${renderId}`) || document.getElementById(renderId);
+  if (temp && temp.parentElement === document.body) temp.remove();
+}
+
+function renderMermaidSvg(code, theme = 'light') {
+  const task = mermaidRenderQueue.then(async () => {
+    const raw = String(code || '');
+    if (Array.from(raw).length > MAX_MERMAID_CODE_CHARS) {
+      throw new Error(`Mermaid diagram exceeds ${MAX_MERMAID_CODE_CHARS} characters.`);
+    }
+    const cleaned = stripUnsafeMermaidDirectives(raw).trim();
+    if (!cleaned) throw new Error('Mermaid diagram source is empty.');
+    const api = await loadMermaid();
+    const mermaidTheme = theme === 'dark' ? 'dark' : 'default';
+    if (mermaidInitTheme !== mermaidTheme && typeof api.initialize === 'function') {
+      api.initialize({
+        startOnLoad: false,
+        securityLevel: 'strict',
+        suppressErrorRendering: true,
+        maxTextSize: MAX_MERMAID_CODE_CHARS,
+        secure: MERMAID_SECURE_KEYS,
+        theme: mermaidTheme,
+        fontFamily: 'inherit',
+        htmlLabels: false,
+        flowchart: { useMaxWidth: true },
+        sequence: { useMaxWidth: true },
+        architecture: { useMaxWidth: true },
+      });
+      mermaidInitTheme = mermaidTheme;
+    }
+    mermaidRenderSeq += 1;
+    const renderId = `dsh-genui-mermaid-${mermaidRenderSeq}`;
+    try {
+      const rendered = await api.render(renderId, cleaned);
+      return typeof rendered === 'string' ? rendered : rendered?.svg || '';
+    } finally {
+      removeMermaidTempNode(renderId);
+    }
+  });
+  mermaidRenderQueue = task.catch(() => {});
+  return task;
+}
+
+function MermaidDiagram({ code, caption }) {
+  const h = React.createElement;
+  const theme = useMermaidTheme();
+  const containerRef = React.useRef(null);
+  const [state, setState] = React.useState({ status: 'loading', svgMarkup: '', error: '' });
+  const [zoom, setZoom] = React.useState(1);
+  const [copied, setCopied] = React.useState(false);
+
+  React.useEffect(() => {
+    setCopied(false);
+  }, [code]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    setState({ status: 'loading', svgMarkup: '', error: '' });
+    renderMermaidSvg(code, theme)
+      .then((svgMarkup) => {
+        if (cancelled) return;
+        setState({ status: 'ready', svgMarkup, error: '' });
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setState({ status: 'error', svgMarkup: '', error: error?.message || 'Failed to render Mermaid diagram.' });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [code, theme]);
+
+  React.useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    if (state.status !== 'ready' || !state.svgMarkup) {
+      container.replaceChildren();
+      return;
+    }
+    try {
+      const svg = parseSanitizedSvg(state.svgMarkup, caption || 'Mermaid diagram');
+      const imported = typeof document !== 'undefined' && typeof document.importNode === 'function'
+        ? document.importNode(svg, true)
+        : svg;
+      container.replaceChildren(imported);
+      applySvgZoom(container, zoom);
+    } catch (error) {
+      container.replaceChildren();
+      setState({ status: 'error', svgMarkup: '', error: error?.message || 'Failed to mount Mermaid diagram.' });
+    }
+  }, [state.status, state.svgMarkup]);
+
+  React.useEffect(() => {
+    const svg = containerRef.current?.querySelector?.('svg.dsh-genui-mermaid-svg');
+    if (svg) svg.setAttribute('aria-label', caption || 'Mermaid diagram');
+  }, [caption]);
+
+  React.useEffect(() => {
+    if (state.status === 'ready') applySvgZoom(containerRef.current, zoom);
+  }, [zoom, state.status]);
+
+  const copySource = async () => {
+    try {
+      await navigator.clipboard.writeText(code || '');
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  if (state.status === 'error') {
+    return h('section', { className: 'dsh-genui-error', role: 'alert' },
+      h('div', { className: 'dsh-genui-error-title' }, h('span', { 'aria-hidden': true }, '!'), '图示未能渲染'),
+      h('ul', { className: 'dsh-genui-error-list' }, h('li', null, h('code', null, 'mermaid'), ' ', state.error)),
+      h('details', { open: true },
+        h('summary', null, '查看 Mermaid 源码'),
+        h('pre', null, code || ''),
+        h('button', { type: 'button', className: 'dsh-genui-copy', onClick: copySource }, copied ? '已复制' : '复制源码')),
+      copied ? h('div', { className: 'dsh-genui-feedback', role: 'status' }, '源码已复制') : null);
+  }
+
+  const adjustZoom = (delta) => setZoom((current) => Math.max(0.5, Math.min(2.5, Math.round((current + delta) * 10) / 10)));
+  const zoomPercent = `${Math.round(zoom * 100)}%`;
+
+  return h('figure', { className: 'dsh-genui-mermaid' },
+    h('div', { className: 'dsh-genui-mermaid-toolbar' },
+      h('span', { className: 'dsh-genui-mermaid-badge' }, 'Mermaid'),
+      h('div', { className: 'dsh-genui-mermaid-controls', role: 'group', 'aria-label': '图示缩放控制' },
+        h('button', { type: 'button', className: 'dsh-genui-mermaid-btn', onClick: () => adjustZoom(-0.2), disabled: zoom <= 0.5, 'aria-label': '缩小' }, '−'),
+        h('button', { type: 'button', className: 'dsh-genui-mermaid-btn', onClick: () => setZoom(1), 'aria-label': '重置缩放' }, zoomPercent),
+        h('button', { type: 'button', className: 'dsh-genui-mermaid-btn', onClick: () => adjustZoom(0.2), disabled: zoom >= 2.5, 'aria-label': '放大' }, '+'))),
+    state.status === 'loading'
+      ? h('div', { className: 'dsh-genui-skeleton dsh-genui-mermaid-loading', role: 'status', 'aria-live': 'polite' },
+        h('div', { className: 'dsh-genui-skeleton-line' }),
+        h('div', { className: 'dsh-genui-skeleton-line' }),
+        h('span', { className: 'dsh-genui-sr-only' }, '正在渲染图示…'))
+      : null,
+    h('div', { className: 'dsh-genui-mermaid-viewport', hidden: state.status !== 'ready' },
+      h('div', {
+        ref: containerRef,
+        className: 'dsh-genui-mermaid-canvas',
+      })),
+    h('figcaption', { className: 'dsh-genui-mermaid-footer' },
+      caption ? h('span', { className: 'dsh-genui-mermaid-caption' }, caption) : null,
+      h('details', { className: 'dsh-genui-mermaid-source' },
+        h('summary', null, '查看 Mermaid 源码'),
+        h('pre', null, h('code', { 'data-language': 'mermaid' }, code || '')),
+        h('button', { type: 'button', className: 'dsh-genui-copy', onClick: copySource }, copied ? '已复制' : '复制源码')),
+      copied ? h('div', { className: 'dsh-genui-feedback', role: 'status' }, '源码已复制') : null));
+}
+
+function MermaidRenderer({ block }) {
+  return React.createElement(MermaidDiagram, { code: block.code, caption: block.caption });
+}
+
+
 const blockRenderers = {
   text: TextRenderer,
   callout: CalloutRenderer,
@@ -1124,11 +1734,13 @@ const blockRenderers = {
   timeline: TimelineRenderer,
   divider: DividerRenderer,
   code: CodeRenderer,
+  mermaid: MermaidRenderer,
 };
 
 
+    setMermaidLoader(typeof require.async === 'function' ? () => require.async('./client.mermaid.js') : null);
 const runtimeConfig = globalThis.__DSH_GENUI_GALLERY_CONFIG__ || {};
-const GENUI_STYLES = ".dsh-genui-card {\n  --dsh-genui-tone: var(--dsw-alias-label-secondary, #667085);\n  box-sizing: border-box;\n  margin: 12px 0;\n  padding: 18px;\n  overflow: hidden;\n  color: var(--dsw-alias-label-primary, #1d2939);\n  background: var(--dsw-alias-card-fill, var(--dsw-alias-bg-layer-1, #fff));\n  border: 1px solid var(--dsw-alias-border-l2, #e4e7ec);\n  border-radius: 14px;\n  font: inherit;\n  line-height: 1.55;\n}\n\n.dsh-genui-card *, .dsh-genui-card *::before, .dsh-genui-card *::after { box-sizing: border-box; }\n.dsh-genui-card button, .dsh-genui-card input, .dsh-genui-card select, .dsh-genui-card textarea { font: inherit; }\n.dsh-genui-card :focus-visible { outline: 2px solid var(--dsw-alias-state-info-primary, #1570ef); outline-offset: 2px; }\n.dsh-genui-header { display: flex; flex-direction: column; gap: 3px; margin-bottom: 14px; }\n.dsh-genui-title { margin: 0; font-size: 17px; font-weight: 650; line-height: 1.35; }\n.dsh-genui-subtitle { color: var(--dsw-alias-label-secondary, #667085); font-size: 13px; }\n.dsh-genui-blocks { display: flex; flex-direction: column; gap: 13px; }\n.dsh-genui-caption { margin-top: 14px; color: var(--dsw-alias-label-tertiary, #98a2b3); font-size: 12px; }\n.dsh-genui-strong { font-weight: 650; }\n.dsh-genui-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }\n.dsh-genui-tone-neutral { --dsh-genui-tone: var(--dsw-alias-label-secondary, #667085); }\n.dsh-genui-tone-info { --dsh-genui-tone: var(--dsw-alias-state-info-primary, #1570ef); }\n.dsh-genui-tone-success { --dsh-genui-tone: var(--dsw-alias-state-success-primary, #12b76a); }\n.dsh-genui-tone-warn { --dsh-genui-tone: var(--dsw-alias-state-warn-primary, #dc6803); }\n.dsh-genui-tone-error { --dsh-genui-tone: var(--dsw-alias-state-error-primary, #d92d20); }\n\n.dsh-genui-warnings { margin-bottom: 12px; padding: 9px 11px; color: var(--dsw-alias-state-warn-primary, #dc6803); background: var(--dsw-alias-bg-layer-2, #fffaeb); border: 1px solid var(--dsw-alias-border-l3, #fec84b); border-radius: 9px; font-size: 12px; }\n.dsh-genui-warnings summary { cursor: pointer; font-weight: 600; }\n.dsh-genui-warnings ul { margin: 8px 0 0; padding-left: 18px; }\n.dsh-genui-warnings code { overflow-wrap: anywhere; }\n.dsh-genui-callout { display: flex; flex-direction: column; gap: 4px; padding: 11px 13px; color: var(--dsh-genui-tone); background: var(--dsw-alias-bg-layer-2, #f9fafb); border-inline-start: 3px solid var(--dsh-genui-tone); border-radius: 7px; white-space: pre-wrap; overflow-wrap: anywhere; }\n.dsh-genui-callout-title { font-weight: 650; }\n.dsh-genui-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 0; }\n.dsh-genui-stat { min-width: 0; padding: 12px; background: var(--dsw-alias-bg-layer-2, #f9fafb); border: 1px solid var(--dsw-alias-border-l2, #e4e7ec); border-radius: 10px; }\n.dsh-genui-stat dt { color: var(--dsw-alias-label-secondary, #667085); font-size: 12px; }\n.dsh-genui-stat dd { margin: 3px 0 0; font-size: 23px; font-weight: 680; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }\n.dsh-genui-stat-delta { display: block; margin-top: 5px; color: var(--dsw-alias-state-success-primary, #12b76a); font-size: 12px; }\n.dsh-genui-stat-hint { display: block; color: var(--dsw-alias-label-tertiary, #98a2b3); font-size: 11px; }\n.dsh-genui-kv { display: grid; grid-template-columns: repeat(var(--dsh-genui-columns, 2), minmax(0, 1fr)); gap: 1px; margin: 0; overflow: hidden; background: var(--dsw-alias-border-l2, #e4e7ec); border: 1px solid var(--dsw-alias-border-l2, #e4e7ec); border-radius: 9px; }\n.dsh-genui-kv-item { min-width: 0; padding: 10px 12px; background: var(--dsw-alias-card-fill, var(--dsw-alias-bg-layer-1, #fff)); }\n.dsh-genui-kv dt { color: var(--dsw-alias-label-secondary, #667085); font-size: 12px; }\n.dsh-genui-kv dd { margin: 2px 0 0; font-weight: 550; overflow-wrap: anywhere; }\n.dsh-genui-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding-left: 22px; }\n.dsh-genui-list li { padding-left: 2px; }\n.dsh-genui-list-hint { margin-left: 8px; color: var(--dsw-alias-label-tertiary, #98a2b3); font-size: 12px; }\n.dsh-genui-divider { display: flex; align-items: center; gap: 10px; color: var(--dsw-alias-label-tertiary, #98a2b3); font-size: 12px; }\n.dsh-genui-divider-line { flex: 1; height: 1px; background: var(--dsw-alias-border-l2, #e4e7ec); }\n.dsh-genui-code { margin: 0; }\n.dsh-genui-code figcaption { margin-bottom: 5px; color: var(--dsw-alias-label-secondary, #667085); font-size: 12px; }\n.dsh-genui-code pre { max-height: 420px; margin: 0; padding: 13px; overflow: auto; color: var(--dsw-alias-label-primary, #1d2939); background: var(--dsw-alias-markdown-code-block, var(--dsw-alias-bg-layer-2, #f2f4f7)); border: 1px solid var(--dsw-alias-border-l2, #e4e7ec); border-radius: 9px; white-space: pre; tab-size: 2; }\n.dsh-genui-code code { font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }\n.dsh-genui-progress-list { display: flex; flex-direction: column; gap: 11px; }\n.dsh-genui-progress-label { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 5px; font-size: 13px; }\n.dsh-genui-progress-value { color: var(--dsw-alias-label-secondary, #667085); font-variant-numeric: tabular-nums; }\n.dsh-genui-progress { display: block; width: 100%; height: 8px; overflow: hidden; accent-color: var(--dsh-genui-tone); border: 0; border-radius: 999px; background: var(--dsw-alias-bg-layer-3, #eaecf0); }\n.dsh-genui-progress::-webkit-progress-bar { background: var(--dsw-alias-bg-layer-3, #eaecf0); border-radius: 999px; }\n.dsh-genui-progress::-webkit-progress-value { background: var(--dsh-genui-tone); border-radius: 999px; }\n.dsh-genui-progress::-moz-progress-bar { background: var(--dsh-genui-tone); border-radius: 999px; }\n.dsh-genui-timeline { display: flex; flex-direction: column; gap: 0; margin: 0; padding: 0; list-style: none; }\n.dsh-genui-timeline-item { position: relative; display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 10px; padding-bottom: 15px; }\n.dsh-genui-timeline-item:not(:last-child)::before { position: absolute; top: 13px; bottom: 0; left: 5px; width: 1px; content: ''; background: var(--dsw-alias-border-l3, #d0d5dd); }\n.dsh-genui-timeline-dot { position: relative; z-index: 1; width: 11px; height: 11px; margin-top: 5px; background: var(--dsh-genui-tone); border: 2px solid var(--dsw-alias-card-fill, #fff); border-radius: 50%; box-shadow: 0 0 0 1px var(--dsh-genui-tone); }\n.dsh-genui-timeline-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }\n.dsh-genui-timeline-heading time { color: var(--dsw-alias-label-tertiary, #98a2b3); font-size: 12px; }\n.dsh-genui-timeline-text { margin-top: 2px; color: var(--dsw-alias-label-secondary, #667085); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }\n\n.dsh-genui-table-figure { margin: 0; }\n.dsh-genui-table-figure > figcaption { margin-bottom: 6px; color: var(--dsw-alias-label-secondary, #667085); font-size: 12px; }\n.dsh-genui-table-wrap { max-width: 100%; overflow-x: auto; }\n.dsh-genui-table { width: 100%; border-collapse: collapse; font-size: 13px; }\n.dsh-genui-table th, .dsh-genui-table td { padding: 9px 11px; border-bottom: 1px solid var(--dsw-alias-border-l2, #e4e7ec); vertical-align: top; }\n.dsh-genui-table th { color: var(--dsw-alias-label-secondary, #667085); background: var(--dsw-alias-bg-layer-2, #f9fafb); font-weight: 600; white-space: nowrap; }\n.dsh-genui-table tbody tr:last-child td { border-bottom: 0; }\n.dsh-genui-table td { overflow-wrap: anywhere; }\n.dsh-genui-numeric { font-variant-numeric: tabular-nums; }\n.dsh-genui-sort { display: inline-flex; align-items: center; gap: 2px; padding: 0; color: inherit; background: none; border: 0; cursor: pointer; }\n.dsh-genui-sort-indicator { min-width: 10px; }\n.dsh-genui-table-note { margin-top: 6px; color: var(--dsw-alias-label-tertiary, #98a2b3); font-size: 12px; }\n.dsh-genui-form { display: flex; flex-direction: column; gap: 12px; }\n.dsh-genui-form fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }\n.dsh-genui-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }\n.dsh-genui-field > label { color: var(--dsw-alias-label-secondary, #667085); font-size: 12px; font-weight: 550; }\n.dsh-genui-field input, .dsh-genui-field select, .dsh-genui-field textarea { width: 100%; min-width: 0; padding: 8px 10px; color: var(--dsw-alias-label-primary, #1d2939); background: var(--dsw-alias-bg-base, #fff); border: 1px solid var(--dsw-alias-border-l3, #d0d5dd); border-radius: 8px; }\n.dsh-genui-field textarea { resize: vertical; }\n.dsh-genui-field-checkbox { flex-direction: row; align-items: center; align-self: end; min-height: 36px; }\n.dsh-genui-field-checkbox > label { display: inline-flex; align-items: center; gap: 7px; color: var(--dsw-alias-label-primary, #1d2939); font-size: 13px; }\n.dsh-genui-field-checkbox input { width: 16px; height: 16px; margin: 0; accent-color: var(--dsw-alias-state-info-primary, #1570ef); }\n.dsh-genui-buttons { display: flex; gap: 8px; }\n.dsh-genui-buttons-row { flex-direction: row; flex-wrap: nowrap; }\n.dsh-genui-buttons-wrap { flex-direction: row; flex-wrap: wrap; }\n.dsh-genui-buttons-stack { flex-direction: column; align-items: stretch; }\n.dsh-genui-button { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 7px 12px; color: var(--dsh-genui-tone); background: var(--dsw-alias-card-fill, #fff); border: 1px solid var(--dsw-genui-tone); border-radius: 8px; cursor: pointer; }\n.dsh-genui-button:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2, #f9fafb); }\n.dsh-genui-button:disabled { cursor: not-allowed; opacity: .55; }\n.dsh-genui-button-primary { color: #fff; background: var(--dsw-alias-state-info-primary, #1570ef); border-color: var(--dsw-alias-state-info-primary, #1570ef); }\n.dsh-genui-button-primary:hover:not(:disabled) { background: var(--dsw-alias-state-info-primary, #1570ef); filter: brightness(.95); }\n.dsh-genui-button-hint { color: var(--dsw-alias-label-secondary, #667085); font-size: 11px; }\n.dsh-genui-disabled-reason { color: var(--dsw-alias-label-secondary, #667085); font-size: 12px; }\n.dsh-genui-feedback { margin-top: 10px; padding: 8px 10px; color: var(--dsw-alias-label-secondary, #667085); background: var(--dsw-alias-bg-layer-2, #f9fafb); border-radius: 7px; font-size: 12px; }\n\n.dsh-genui-chart { margin: 0; }\n.dsh-genui-chart-svg { display: block; width: 100%; height: auto; overflow: visible; color: var(--dsw-alias-state-info-primary, #1570ef); }\n.dsh-genui-chart-grid line { stroke: var(--dsw-alias-border-l2, #e4e7ec); stroke-width: 1; }\n.dsh-genui-chart-axis { stroke: var(--dsw-alias-border-l3, #d0d5dd); stroke-width: 1; }\n.dsh-genui-chart-svg text { fill: var(--dsw-alias-label-tertiary, #98a2b3); font: 11px/1.2 inherit; }\n.dsh-genui-chart-line { stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }\n.dsh-genui-chart-area { fill: currentColor; fill-opacity: .14; stroke: none; }\n.dsh-genui-chart-point { fill: currentColor; stroke: var(--dsw-alias-card-fill, #fff); stroke-width: 1.5; }\n.dsh-genui-chart-bar { fill: currentColor; fill-opacity: .82; }\n.dsh-genui-series-0 { color: var(--dsw-alias-state-info-primary, #1570ef); }\n.dsh-genui-series-1 { color: var(--dsw-alias-state-success-primary, #12b76a); }\n.dsh-genui-series-2 { color: var(--dsw-alias-state-warn-primary, #dc6803); }\n.dsh-genui-series-3 { color: var(--dsw-alias-state-error-primary, #d92d20); }\n.dsh-genui-series-4 { color: var(--dsw-alias-state-business-primary, #7a5af8); }\n.dsh-genui-series-5 { color: var(--dsw-alias-label-secondary, #667085); }\n.dsh-genui-chart figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 4px; }\n.dsh-genui-chart-legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0; list-style: none; color: var(--dsw-alias-label-secondary, #667085); font-size: 12px; }\n.dsh-genui-chart-legend li { display: inline-flex; align-items: center; gap: 5px; }\n.dsh-genui-legend-swatch { width: 10px; height: 10px; background: currentColor; border-radius: 2px; }\n.dsh-genui-chart-data { width: 100%; color: var(--dsw-alias-label-secondary, #667085); font-size: 12px; }\n.dsh-genui-chart-data summary { cursor: pointer; }\n.dsh-genui-chart-data .dsh-genui-table-wrap { margin-top: 7px; }\n\n.dsh-genui-skeleton { display: flex; flex-direction: column; gap: 10px; padding: 16px; color: var(--dsw-alias-label-tertiary, #98a2b3); background: var(--dsw-alias-bg-layer-1, #f9fafb); border: 1px solid var(--dsw-alias-border-l2, #e4e7ec); border-radius: 12px; }\n.dsh-genui-skeleton-title { color: var(--dsw-alias-label-secondary, #667085); font-weight: 600; }\n.dsh-genui-skeleton-line { width: 72%; height: 10px; background: var(--dsw-alias-bg-layer-3, #eaecf0); border-radius: 999px; animation: dsh-genui-pulse 1.4s ease-in-out infinite; }\n.dsh-genui-skeleton-line:nth-child(3) { width: 88%; }\n@keyframes dsh-genui-pulse { 50% { opacity: .45; } }\n.dsh-genui-error { padding: 13px 14px; color: var(--dsw-alias-state-error-primary, #d92d20); background: var(--dsw-alias-bg-layer-1, #fff); border: 1px solid var(--dsw-alias-state-error-primary, #d92d20); border-radius: 10px; }\n.dsh-genui-error-title { display: flex; align-items: center; gap: 7px; font-weight: 650; }\n.dsh-genui-error-list { margin: 8px 0 10px; padding-left: 18px; }\n.dsh-genui-error-list code { overflow-wrap: anywhere; }\n.dsh-genui-error details { margin-top: 8px; }\n.dsh-genui-error summary, .dsh-genui-copy { cursor: pointer; }\n.dsh-genui-error pre { max-height: 320px; padding: 10px; overflow: auto; color: var(--dsw-alias-label-primary, #1d2939); background: var(--dsw-alias-markdown-code-block, #f2f4f7); border-radius: 7px; white-space: pre-wrap; overflow-wrap: anywhere; }\n.dsh-genui-copy { margin-top: 7px; padding: 4px 8px; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 6px; }\n.dsh-genui-toolview { margin: 7px 0; }\n.dsh-genui-toolrow { display: flex; flex-direction: column; gap: 4px; padding: 9px 11px; color: var(--dsw-alias-label-secondary, #667085); background: var(--dsw-alias-bg-layer-2, #f9fafb); border: 1px solid var(--dsw-alias-border-l2, #e4e7ec); border-radius: 9px; font-size: 12px; }\n.dsh-genui-toolrow-error { color: var(--dsw-alias-state-error-primary, #d92d20); }\n.dsh-genui-toolrow code { overflow-wrap: anywhere; }\n.dsh-genui-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }\n\n@media (max-width: 560px) {\n  .dsh-genui-card { padding: 14px; }\n  .dsh-genui-kv { grid-template-columns: 1fr; }\n  .dsh-genui-buttons-row { flex-direction: column; align-items: stretch; }\n  .dsh-genui-form fieldset { grid-template-columns: 1fr; }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .dsh-genui-skeleton-line { animation: none; }\n}\n";
+const GENUI_STYLES = ".dsh-genui-card {\n  --dsh-genui-tone: var(--dsw-alias-label-secondary, #667085);\n  box-sizing: border-box;\n  width: 100%;\n  margin: 12px 0;\n  padding: 16px;\n  overflow: hidden;\n  color: var(--dsw-alias-label-primary, #1d2939);\n  background: var(--dsw-alias-card-fill, var(--dsw-alias-bg-layer-1, #fff));\n  border: 1px solid var(--dsw-alias-border-l2, #e4e7ec);\n  border-radius: 14px;\n  font: inherit;\n  line-height: 1.55;\n}\n\n.dsh-genui-card *, .dsh-genui-card *::before, .dsh-genui-card *::after { box-sizing: border-box; }\n.dsh-genui-card button, .dsh-genui-card input, .dsh-genui-card select, .dsh-genui-card textarea { font: inherit; }\n.dsh-genui-card :focus-visible { outline: 2px solid var(--dsw-alias-state-info-primary, #1570ef); outline-offset: 2px; }\n.dsh-genui-header { display: flex; flex-direction: column; gap: 3px; margin-bottom: 14px; }\n.dsh-genui-title { margin: 0; font-size: 17px; font-weight: 650; line-height: 1.35; }\n.dsh-genui-subtitle { color: var(--dsw-alias-label-secondary, #667085); font-size: 13px; }\n.dsh-genui-blocks { display: flex; flex-direction: column; gap: 13px; }\n.dsh-genui-caption { margin-top: 14px; color: var(--dsw-alias-label-tertiary, #98a2b3); font-size: 12px; }\n.dsh-genui-strong { font-weight: 650; }\n.dsh-genui-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }\n.dsh-genui-tone-neutral { --dsh-genui-tone: var(--dsw-alias-label-secondary, #667085); }\n.dsh-genui-tone-info { --dsh-genui-tone: var(--dsw-alias-state-info-primary, #1570ef); }\n.dsh-genui-tone-success { --dsh-genui-tone: var(--dsw-alias-state-success-primary, #12b76a); }\n.dsh-genui-tone-warn { --dsh-genui-tone: var(--dsw-alias-state-warn-primary, #dc6803); }\n.dsh-genui-tone-error { --dsh-genui-tone: var(--dsw-alias-state-error-primary, #d92d20); }\n\n.dsh-genui-warnings { margin-bottom: 12px; padding: 9px 11px; color: var(--dsw-alias-state-warn-primary, #dc6803); background: var(--dsw-alias-bg-layer-2, #fffaeb); border: 1px solid var(--dsw-alias-border-l3, #fec84b); border-radius: 9px; font-size: 12px; }\n.dsh-genui-warnings summary { cursor: pointer; font-weight: 600; }\n.dsh-genui-warnings ul { margin: 8px 0 0; padding-left: 18px; }\n.dsh-genui-warnings code { overflow-wrap: anywhere; }\n.dsh-genui-callout { display: flex; flex-direction: column; gap: 4px; padding: 11px 13px; color: var(--dsh-genui-tone); background: var(--dsw-alias-bg-layer-2, #f9fafb); border-inline-start: 3px solid var(--dsh-genui-tone); border-radius: 7px; white-space: pre-wrap; overflow-wrap: anywhere; }\n.dsh-genui-callout-title { font-weight: 650; }\n.dsh-genui-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 0; }\n.dsh-genui-stat { min-width: 0; padding: 12px; background: var(--dsw-alias-bg-layer-2, #f9fafb); border: 1px solid var(--dsw-alias-border-l2, #e4e7ec); border-radius: 10px; }\n.dsh-genui-stat dt { color: var(--dsw-alias-label-secondary, #667085); font-size: 12px; }\n.dsh-genui-stat dd { margin: 3px 0 0; font-size: 23px; font-weight: 680; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }\n.dsh-genui-stat-delta { display: block; margin-top: 5px; color: var(--dsw-alias-state-success-primary, #12b76a); font-size: 12px; }\n.dsh-genui-stat-hint { display: block; color: var(--dsw-alias-label-tertiary, #98a2b3); font-size: 11px; }\n.dsh-genui-kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: 0; overflow: hidden; background: var(--dsw-alias-border-l2, #e4e7ec); border: 1px solid var(--dsw-alias-border-l2, #e4e7ec); border-radius: 9px; }\n.dsh-genui-kv-columns-1 { grid-template-columns: 1fr; }\n.dsh-genui-kv-columns-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }\n.dsh-genui-kv-columns-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }\n.dsh-genui-kv-columns-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }\n.dsh-genui-kv-item { min-width: 0; padding: 10px 12px; background: var(--dsw-alias-card-fill, var(--dsw-alias-bg-layer-1, #fff)); }\n.dsh-genui-kv dt { color: var(--dsw-alias-label-secondary, #667085); font-size: 12px; }\n.dsh-genui-kv dd { margin: 2px 0 0; font-weight: 550; overflow-wrap: anywhere; }\n.dsh-genui-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding-left: 22px; }\n.dsh-genui-list li { padding-left: 2px; }\n.dsh-genui-list-hint { margin-left: 8px; color: var(--dsw-alias-label-tertiary, #98a2b3); font-size: 12px; }\n.dsh-genui-divider { display: flex; align-items: center; gap: 10px; color: var(--dsw-alias-label-tertiary, #98a2b3); font-size: 12px; }\n.dsh-genui-divider-line { flex: 1; height: 1px; background: var(--dsw-alias-border-l2, #e4e7ec); }\n.dsh-genui-code { margin: 0; }\n.dsh-genui-code figcaption { margin-bottom: 5px; color: var(--dsw-alias-label-secondary, #667085); font-size: 12px; }\n.dsh-genui-code pre { max-height: 320px; margin: 0; padding: 13px; overflow: auto; color: var(--dsw-alias-label-primary, #1d2939); background: var(--dsw-alias-markdown-code-block, var(--dsw-alias-bg-layer-2, #f2f4f7)); border: 1px solid var(--dsw-alias-border-l2, #e4e7ec); border-radius: 9px; white-space: pre; tab-size: 2; }\n.dsh-genui-code code { font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }\n.dsh-genui-progress-list { display: flex; flex-direction: column; gap: 11px; }\n.dsh-genui-progress-label { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 5px; font-size: 13px; }\n.dsh-genui-progress-value { color: var(--dsw-alias-label-secondary, #667085); font-variant-numeric: tabular-nums; }\n.dsh-genui-progress { display: block; width: 100%; height: 8px; overflow: hidden; accent-color: var(--dsh-genui-tone); border: 0; border-radius: 999px; background: var(--dsw-alias-bg-layer-3, #eaecf0); }\n.dsh-genui-progress::-webkit-progress-bar { background: var(--dsw-alias-bg-layer-3, #eaecf0); border-radius: 999px; }\n.dsh-genui-progress::-webkit-progress-value { background: var(--dsh-genui-tone); border-radius: 999px; }\n.dsh-genui-progress::-moz-progress-bar { background: var(--dsh-genui-tone); border-radius: 999px; }\n.dsh-genui-timeline { display: flex; flex-direction: column; gap: 0; margin: 0; padding: 0; list-style: none; }\n.dsh-genui-timeline-item { position: relative; display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 10px; padding-bottom: 15px; }\n.dsh-genui-timeline-item:not(:last-child)::before { position: absolute; top: 13px; bottom: 0; left: 5px; width: 1px; content: ''; background: var(--dsw-alias-border-l3, #d0d5dd); }\n.dsh-genui-timeline-dot { position: relative; z-index: 1; width: 11px; height: 11px; margin-top: 5px; background: var(--dsh-genui-tone); border: 2px solid var(--dsw-alias-card-fill, #fff); border-radius: 50%; box-shadow: 0 0 0 1px var(--dsh-genui-tone); }\n.dsh-genui-timeline-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }\n.dsh-genui-timeline-heading time { color: var(--dsw-alias-label-tertiary, #98a2b3); font-size: 12px; }\n.dsh-genui-timeline-text { margin-top: 2px; color: var(--dsw-alias-label-secondary, #667085); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }\n\n.dsh-genui-table-figure { margin: 0; }\n.dsh-genui-table-figure > figcaption { margin-bottom: 6px; color: var(--dsw-alias-label-secondary, #667085); font-size: 12px; }\n.dsh-genui-table-wrap { max-width: 100%; overflow-x: auto; }\n.dsh-genui-table { width: 100%; border-collapse: collapse; font-size: 13px; }\n.dsh-genui-table th, .dsh-genui-table td { padding: 9px 11px; border-bottom: 1px solid var(--dsw-alias-border-l2, #e4e7ec); vertical-align: top; }\n.dsh-genui-table th { color: var(--dsw-alias-label-secondary, #667085); background: var(--dsw-alias-bg-layer-2, #f9fafb); font-weight: 600; white-space: nowrap; }\n.dsh-genui-table tbody tr:last-child td { border-bottom: 0; }\n.dsh-genui-table td { overflow-wrap: anywhere; }\n.dsh-genui-table-align-left { text-align: left; }\n.dsh-genui-table-align-center { text-align: center; }\n.dsh-genui-table-align-right { text-align: right; }\n.dsh-genui-numeric { font-variant-numeric: tabular-nums; }\n.dsh-genui-sort { display: inline-flex; align-items: center; gap: 2px; padding: 0; color: inherit; background: none; border: 0; cursor: pointer; }\n.dsh-genui-sort-indicator { min-width: 10px; }\n.dsh-genui-table-note { margin-top: 6px; color: var(--dsw-alias-label-tertiary, #98a2b3); font-size: 12px; }\n.dsh-genui-form { display: flex; flex-direction: column; gap: 12px; }\n.dsh-genui-form fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }\n.dsh-genui-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }\n.dsh-genui-field > label { color: var(--dsw-alias-label-secondary, #667085); font-size: 12px; font-weight: 550; }\n.dsh-genui-field input, .dsh-genui-field select, .dsh-genui-field textarea { width: 100%; min-width: 0; padding: 8px 10px; color: var(--dsw-alias-label-primary, #1d2939); background: var(--dsw-alias-bg-base, #fff); border: 1px solid var(--dsw-alias-border-l3, #d0d5dd); border-radius: 8px; }\n.dsh-genui-field textarea { resize: vertical; }\n.dsh-genui-field-checkbox { flex-direction: row; align-items: center; align-self: end; min-height: 36px; }\n.dsh-genui-field-checkbox > label { display: inline-flex; align-items: center; gap: 7px; color: var(--dsw-alias-label-primary, #1d2939); font-size: 13px; }\n.dsh-genui-field-checkbox input { width: 16px; height: 16px; margin: 0; accent-color: var(--dsw-alias-state-info-primary, #1570ef); }\n.dsh-genui-buttons { display: flex; gap: 8px; padding: 10px; background: var(--dsw-alias-bg-layer-2, #f9fafb); border: 1px solid var(--dsw-alias-border-l2, #e4e7ec); border-radius: 10px; }\n.dsh-genui-buttons-row { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; }\n.dsh-genui-buttons-wrap { flex-direction: row; flex-wrap: wrap; }\n.dsh-genui-buttons-stack { flex-direction: column; align-items: stretch; }\n.dsh-genui-button { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 8px 14px; color: var(--dsh-genui-tone); background: var(--dsw-alias-card-fill, #fff); border: 1px solid var(--dsh-genui-tone); border-radius: 8px; box-shadow: 0 1px 2px rgb(16 24 40 / 5%); cursor: pointer; font-size: 13px; font-weight: 600; }\n.dsh-genui-card .dsh-genui-button { border-width: 1px; border-style: solid; font-size: 13px; font-weight: 600; line-height: 1.35; }\n.dsh-genui-card .dsh-genui-button.dsh-genui-tone-neutral { color: var(--dsw-alias-bg-base, #fff); background: var(--dsw-alias-label-primary, #1d2939); border-color: var(--dsw-alias-label-primary, #1d2939); }\n.dsh-genui-card .dsh-genui-button.dsh-genui-tone-neutral:hover:not(:disabled) { background: var(--dsw-alias-label-primary, #1d2939); border-color: var(--dsw-alias-label-primary, #1d2939); filter: brightness(.92); }\n.dsh-genui-button:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-1, #fff); border-color: var(--dsw-alias-state-info-primary, #1570ef); }\n.dsh-genui-button:disabled { cursor: not-allowed; opacity: .55; }\n.dsh-genui-button-primary { color: #fff; background: var(--dsw-alias-state-info-primary, #1570ef); border-color: var(--dsw-alias-state-info-primary, #1570ef); }\n.dsh-genui-button-primary:hover:not(:disabled) { background: var(--dsw-alias-state-info-primary, #1570ef); filter: brightness(.95); }\n.dsh-genui-button-hint { color: var(--dsw-alias-label-secondary, #667085); font-size: 11px; }\n.dsh-genui-card .dsh-genui-button.dsh-genui-tone-neutral .dsh-genui-button-hint { color: var(--dsw-alias-bg-base, #fff); opacity: .78; }\n.dsh-genui-disabled-reason { color: var(--dsw-alias-label-secondary, #667085); font-size: 12px; }\n.dsh-genui-feedback { margin-top: 10px; padding: 8px 10px; color: var(--dsw-alias-label-secondary, #667085); background: var(--dsw-alias-bg-layer-2, #f9fafb); border-radius: 7px; font-size: 12px; }\n\n.dsh-genui-chart { width: 100%; margin: 0; }\n.dsh-genui-chart-svg { display: block; width: 100%; height: auto; overflow: visible; color: var(--dsw-alias-state-info-primary, #1570ef); }\n.dsh-genui-chart-grid line { stroke: var(--dsw-alias-border-l2, #e4e7ec); stroke-width: 1; }\n.dsh-genui-chart-axis { stroke: var(--dsw-alias-border-l3, #d0d5dd); stroke-width: 1; }\n.dsh-genui-chart-svg text { fill: var(--dsw-alias-label-tertiary, #98a2b3); font: 11px/1.2 inherit; }\n.dsh-genui-chart-line { stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }\n.dsh-genui-chart-area { fill: currentColor; fill-opacity: .14; stroke: none; }\n.dsh-genui-chart-point { fill: currentColor; stroke: var(--dsw-alias-card-fill, #fff); stroke-width: 1.5; }\n.dsh-genui-chart-bar { fill: currentColor; fill-opacity: .82; }\n.dsh-genui-series-0 { color: var(--dsw-alias-state-info-primary, #1570ef); }\n.dsh-genui-series-1 { color: var(--dsw-alias-state-success-primary, #12b76a); }\n.dsh-genui-series-2 { color: var(--dsw-alias-state-warn-primary, #dc6803); }\n.dsh-genui-series-3 { color: var(--dsw-alias-state-error-primary, #d92d20); }\n.dsh-genui-series-4 { color: var(--dsw-alias-state-business-primary, #7a5af8); }\n.dsh-genui-series-5 { color: var(--dsw-alias-label-secondary, #667085); }\n.dsh-genui-chart figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 4px; }\n.dsh-genui-chart-legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0; list-style: none; color: var(--dsw-alias-label-secondary, #667085); font-size: 12px; }\n.dsh-genui-chart-legend li { display: inline-flex; align-items: center; gap: 5px; }\n.dsh-genui-legend-swatch { width: 10px; height: 10px; background: currentColor; border-radius: 2px; }\n.dsh-genui-chart-data { width: 100%; color: var(--dsw-alias-label-secondary, #667085); font-size: 12px; }\n.dsh-genui-chart-data summary { cursor: pointer; }\n.dsh-genui-chart-data .dsh-genui-table-wrap { margin-top: 7px; }\n\n.dsh-genui-mermaid-card { padding: 14px; }\n.dsh-genui-mermaid { display: flex; flex-direction: column; gap: 10px; width: 100%; margin: 0; }\n.dsh-genui-mermaid-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }\n.dsh-genui-mermaid-badge { color: var(--dsw-alias-label-tertiary, #98a2b3); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }\n.dsh-genui-mermaid-controls { display: inline-flex; align-items: center; gap: 4px; }\n.dsh-genui-mermaid-btn { min-width: 28px; height: 26px; padding: 0 7px; color: var(--dsw-alias-label-secondary, #667085); background: var(--dsw-alias-bg-layer-2, #f9fafb); border: 1px solid var(--dsw-alias-border-l2, #e4e7ec); border-radius: 6px; cursor: pointer; font-size: 12px; font-variant-numeric: tabular-nums; line-height: 1; }\n.dsh-genui-mermaid-btn:hover:not(:disabled) { color: var(--dsw-alias-label-primary, #1d2939); border-color: var(--dsw-alias-border-l3, #d0d5dd); }\n.dsh-genui-mermaid-btn:disabled { cursor: not-allowed; opacity: .45; }\n.dsh-genui-mermaid-viewport { width: 100%; max-height: 640px; padding: 12px; overflow: auto; background: var(--dsw-alias-bg-layer-2, #f9fafb); border: 1px solid var(--dsw-alias-border-l2, #e4e7ec); border-radius: 10px; }\n.dsh-genui-mermaid-canvas { display: flex; justify-content: center; width: max-content; min-width: 100%; }\n.dsh-genui-mermaid-svg { display: block; max-width: 100%; height: auto; }\n.dsh-genui-mermaid-loading { padding: 14px; }\n.dsh-genui-mermaid-footer { display: flex; flex-direction: column; gap: 6px; color: var(--dsw-alias-label-secondary, #667085); font-size: 12px; }\n.dsh-genui-mermaid-caption { color: var(--dsw-alias-label-secondary, #667085); }\n.dsh-genui-mermaid-source summary { cursor: pointer; }\n.dsh-genui-mermaid-source pre { max-height: 280px; margin: 7px 0 0; padding: 11px; overflow: auto; color: var(--dsw-alias-label-primary, #1d2939); background: var(--dsw-alias-markdown-code-block, var(--dsw-alias-bg-layer-2, #f2f4f7)); border: 1px solid var(--dsw-alias-border-l2, #e4e7ec); border-radius: 8px; white-space: pre; tab-size: 2; }\n.dsh-genui-mermaid-source code { font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }\n\n.dsh-genui-skeleton { display: flex; flex-direction: column; gap: 10px; padding: 16px; color: var(--dsw-alias-label-tertiary, #98a2b3); background: var(--dsw-alias-bg-layer-1, #f9fafb); border: 1px solid var(--dsw-alias-border-l2, #e4e7ec); border-radius: 12px; }\n.dsh-genui-skeleton-title { color: var(--dsw-alias-label-secondary, #667085); font-weight: 600; }\n.dsh-genui-skeleton-line { width: 72%; height: 10px; background: var(--dsw-alias-bg-layer-3, #eaecf0); border-radius: 999px; animation: dsh-genui-pulse 1.4s ease-in-out infinite; }\n.dsh-genui-skeleton-line:nth-child(3) { width: 88%; }\n@keyframes dsh-genui-pulse { 50% { opacity: .45; } }\n.dsh-genui-error { padding: 13px 14px; color: var(--dsw-alias-state-error-primary, #d92d20); background: var(--dsw-alias-bg-layer-1, #fff); border: 1px solid var(--dsw-alias-state-error-primary, #d92d20); border-radius: 10px; }\n.dsh-genui-error-title { display: flex; align-items: center; gap: 7px; font-weight: 650; }\n.dsh-genui-error-list { margin: 8px 0 10px; padding-left: 18px; }\n.dsh-genui-error-list code { overflow-wrap: anywhere; }\n.dsh-genui-error details { margin-top: 8px; }\n.dsh-genui-error summary, .dsh-genui-copy { cursor: pointer; }\n.dsh-genui-error pre { max-height: 320px; padding: 10px; overflow: auto; color: var(--dsw-alias-label-primary, #1d2939); background: var(--dsw-alias-markdown-code-block, #f2f4f7); border-radius: 7px; white-space: pre-wrap; overflow-wrap: anywhere; }\n.dsh-genui-copy { margin-top: 7px; padding: 4px 8px; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 6px; }\n.dsh-genui-toolview { width: 100%; margin: 7px auto; }\n.dsh-genui-toolrow { display: flex; flex-direction: column; gap: 4px; padding: 9px 11px; color: var(--dsw-alias-label-secondary, #667085); background: var(--dsw-alias-bg-layer-2, #f9fafb); border: 1px solid var(--dsw-alias-border-l2, #e4e7ec); border-radius: 9px; font-size: 12px; }\n.dsh-genui-toolrow-error { color: var(--dsw-alias-state-error-primary, #d92d20); }\n.dsh-genui-toolrow code { overflow-wrap: anywhere; }\n.dsh-genui-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }\n\n@media (max-width: 560px) {\n  .dsh-genui-card { padding: 14px; }\n  .dsh-genui-kv, .dsh-genui-kv-columns-1, .dsh-genui-kv-columns-2, .dsh-genui-kv-columns-3, .dsh-genui-kv-columns-4 { grid-template-columns: 1fr; }\n  .dsh-genui-buttons-row { flex-direction: column; align-items: stretch; }\n  .dsh-genui-form fieldset { grid-template-columns: 1fr; }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .dsh-genui-skeleton-line { animation: none; }\n}\n";
 const cardStateStore = new Map();
 const cardStateListeners = new Map();
 const MAX_CARD_STATES = 1000;
@@ -1170,6 +1782,11 @@ function clearCardSession(sessionId) {
   const prefix = `${encodeURIComponent(String(sessionId))}::`;
   for (const key of [...cardStateStore.keys()]) if (key.startsWith(prefix)) cardStateStore.delete(key);
   for (const key of [...cardStateListeners.keys()]) if (key.startsWith(prefix)) cardStateListeners.delete(key);
+}
+
+function clearAllCardStates() {
+  cardStateStore.clear();
+  cardStateListeners.clear();
 }
 
 function cardStateKey(props, card) {
@@ -1218,14 +1835,18 @@ function useCardState(name, initial, stateKey) {
 function WarningsPanel({ warnings }) {
   const h = React.createElement;
   if (!warnings?.length) return null;
-  return h('details', { className: 'dsh-genui-warnings' },
-    h('summary', null, `${warnings.length} 条提示`),
-    h('ul', null, warnings.map((warning, index) => h('li', { key: index }, h('code', null, warning.path), ' ', warning.message))));
+  return h('div', { className: 'dsh-genui-warnings', role: 'status', 'aria-live': 'polite' },
+    h('details', null,
+      h('summary', null, `${warnings.length} 条提示`),
+      h('ul', null, warnings.map((warning, index) => h('li', { key: index }, h('code', null, warning.path), ' ', warning.message)))));
 }
 
 function ErrorPanel({ errors, code, title = '卡片未能渲染' }) {
   const h = React.createElement;
   const [copied, setCopied] = React.useState(false);
+  React.useEffect?.(() => {
+    setCopied(false);
+  }, [code]);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(code || '');
@@ -1267,7 +1888,7 @@ class GuiErrorBoundary extends React.Component {
 
 const emptyUseInput = (selector) => selector(null);
 
-function CardView({ card, warnings, props, titleOverride }) {
+function CardView({ card, warnings, props }) {
   const h = React.createElement;
   const useInput = props.useInput || emptyUseInput;
   const inputState = useInput((state) => state);
@@ -1300,17 +1921,26 @@ function CardView({ card, warnings, props, titleOverride }) {
     runAction,
   };
   return h('article', { className: 'dsh-genui-card', 'data-card-id': card.id || undefined },
-    card.title || titleOverride || card.subtitle ? h('header', { className: 'dsh-genui-header' },
-      card.title || titleOverride ? h('h3', { className: 'dsh-genui-title' }, card.title || titleOverride) : null,
+    card.title || card.subtitle ? h('header', { className: 'dsh-genui-header' },
+      card.title ? h('h3', { className: 'dsh-genui-title' }, card.title) : null,
       card.subtitle ? h('div', { className: 'dsh-genui-subtitle' }, card.subtitle) : null) : null,
     h(WarningsPanel, { warnings }),
     h('div', { className: 'dsh-genui-blocks' }, card.blocks.map((block, index) => {
       const Renderer = blockRenderers[block.type];
+      if (!Renderer) return null;
       const blockCtx = {
         ...ctx,
         useCardState: (name, initial) => useCardState(`${block.type}:${index}:${name}`, initial, stateKey),
       };
-      return Renderer ? h(Renderer, { key: index, block, ctx: blockCtx }) : null;
+      const node = h(Renderer, { key: index, block, ctx: blockCtx });
+      if (block.type === 'mermaid') {
+        return h(GuiErrorBoundary, {
+          key: index,
+          code: block.code,
+          resetKey: `${stateKey || 'card'}:mermaid:${index}:${block.code}`,
+        }, node);
+      }
+      return node;
     })),
     card.caption ? h('div', { className: 'dsh-genui-caption' }, card.caption) : null,
     feedback ? h('div', { className: 'dsh-genui-feedback', role: 'status' }, feedback) : null);
@@ -1333,15 +1963,25 @@ function GuiCard(props) {
   if (parser.current.identity !== identity) parser.current = { identity, state: null };
   const code = typeof props.code === 'string' ? props.code : '';
   const config = props.config || runtimeConfig;
-  const parsed = React.useMemo(() => props.streaming ? null : DSL.parseCard(code), [code, props.streaming]);
-  const validation = React.useMemo(() => parsed?.ok ? DSL.validateCard(parsed.card, config) : null, [parsed, config]);
+  const hasPrevalidated = !props.streaming && Boolean(props.validatedCard);
+  const parsed = React.useMemo(
+    () => (props.streaming || hasPrevalidated ? null : DSL.parseCard(code)),
+    [code, props.streaming, hasPrevalidated],
+  );
+  const validation = React.useMemo(
+    () => (hasPrevalidated ? null : (parsed?.ok ? DSL.validateCard(parsed.card, config) : null)),
+    [parsed, config, hasPrevalidated],
+  );
   let content;
-  if (props.streaming) {
+  if (hasPrevalidated) {
+    content = h(GuiErrorBoundary, { code, resetKey: `${identity}:prevalidated` },
+      h(CardView, { card: props.validatedCard, warnings: props.validatedWarnings || [], props }));
+  } else if (props.streaming) {
     const result = DSL.parseCardStream(code, parser.current.state, config);
     parser.current.state = result.state;
     if (result.card) {
       const streamValidation = DSL.validateCard(result.card, config);
-      content = h(GuiErrorBoundary, { code, resetKey: `${identity}:stream` }, h(CardView, { card: result.card, warnings: streamValidation.warnings, props, titleOverride: props.titleOverride }));
+      content = h(GuiErrorBoundary, { code, resetKey: `${identity}:stream` }, h(CardView, { card: result.card, warnings: streamValidation.warnings, props }));
     } else {
       content = h(CardSkeleton, { title: result.title });
     }
@@ -1349,13 +1989,79 @@ function GuiCard(props) {
     content = h(ErrorPanel, { errors: parsed.errors, code });
   } else {
     content = validation.ok
-      ? h(GuiErrorBoundary, { code, resetKey: `${identity}:final` }, h(CardView, { card: parsed.card, warnings: validation.warnings, props, titleOverride: props.titleOverride }))
+      ? h(GuiErrorBoundary, { code, resetKey: `${identity}:final` }, h(CardView, { card: parsed.card, warnings: validation.warnings, props }))
       : h(ErrorPanel, { errors: validation.errors, code });
   }
   return h('div', { className: 'dsh-genui-toolview' }, content);
 }
 
+const STANDALONE_MERMAID_MAX_CHARS = 20000;
+
+function evaluateJsonFallbackCard(lang, code, streaming, config) {
+  if (streaming || typeof code !== 'string' || (lang !== 'json' && lang !== '')) return null;
+  const maxBytes = config?.maxCardBytes ?? DSL.DEFAULT_MAX_CARD_BYTES;
+  if (code.length > maxBytes) return null;
+  let card;
+  try {
+    const value = JSON.parse(code);
+    if (value?.version === 1 && Array.isArray(value.blocks)) card = value;
+  } catch {
+    return null;
+  }
+  if (!card) return null;
+  const validation = DSL.validateCard(card, config);
+  return validation.ok ? { card, warnings: validation.warnings } : null;
+}
+
+function FenceLayer(props) {
+  const h = React.createElement;
+  const config = props.config || runtimeConfig;
+  const lang = String(props.lang || '').trim().toLowerCase();
+  const fallback = typeof React.useMemo === 'function'
+    ? React.useMemo(() => evaluateJsonFallbackCard(lang, props.code, props.streaming, config), [lang, props.code, props.streaming, config])
+    : evaluateJsonFallbackCard(lang, props.code, props.streaming, config);
+  if (lang === 'gui') return h(GuiCard, { ...props, config });
+  if (lang === 'mermaid') {
+    if (props.streaming || typeof props.code !== 'string' || !props.code.trim()) return props.children;
+    if (Array.from(props.code).length > STANDALONE_MERMAID_MAX_CHARS) {
+      return h('div', { className: 'dsh-genui-toolview' },
+        h(ErrorPanel, {
+          errors: [{ path: 'mermaid', message: `Mermaid diagram exceeds the ${STANDALONE_MERMAID_MAX_CHARS}-character limit.` }],
+          code: props.code,
+          title: '图示未能渲染',
+        }));
+    }
+    return h('div', { className: 'dsh-genui-toolview' },
+      h(GuiErrorBoundary, { code: props.code, resetKey: `mermaid:${props.code}` },
+        h('article', { className: 'dsh-genui-card dsh-genui-mermaid-card' },
+          h(MermaidDiagram, { code: props.code }))));
+  }
+  if (!fallback) return props.children;
+  return h(GuiCard, {
+    ...props,
+    validatedCard: fallback.card,
+    validatedWarnings: fallback.warnings,
+    streaming: false,
+    config,
+  });
+}
+
+function safeToolCardCode(block) {
+  try {
+    const card = block?.args?.value?.('card');
+    return card === undefined ? '' : JSON.stringify(card, null, 2);
+  } catch {
+    return '';
+  }
+}
+
 function RenderUiRow(props) {
+  const h = React.createElement;
+  const fallbackCode = safeToolCardCode(props.block);
+  return h(GuiErrorBoundary, { resetKey: props.callId, code: fallbackCode }, h(RenderUiRowContent, props));
+}
+
+function RenderUiRowContent(props) {
   const h = React.createElement;
   const block = props.block || {};
   const phase = props.phase || 'preparing';
@@ -1364,22 +2070,24 @@ function RenderUiRow(props) {
   const summary = block.args?.text?.('summary') || '';
   const result = block.meta;
   const code = JSON.stringify(card ?? {}, null, 2);
-  if (props.block?.isError || result?.ok !== true) {
+  if (block.isError || result?.ok !== true) {
     const errors = result?.errors || [{ path: '$', message: '工具返回了错误。' }];
-    return h(GuiErrorBoundary, { code },
-      h('section', { className: 'dsh-genui-toolrow dsh-genui-toolrow-error', role: 'alert' },
-        h('strong', null, '卡片被拒绝'),
-        errors.map((error, index) => h('span', { key: index }, h('code', null, error.path), ' ', error.message))));
+    return h('section', { className: 'dsh-genui-toolrow dsh-genui-toolrow-error', role: 'alert' },
+      h('strong', null, '卡片被拒绝'),
+      errors.map((error, index) => h('span', { key: index }, h('code', null, error.path), ' ', error.message)));
   }
   const validation = DSL.validateCard(card, props.config || runtimeConfig);
-  if (!validation.ok) {
-    return h(GuiErrorBoundary, { code }, h(ErrorPanel, { errors: validation.errors, code, title: '卡片结果未通过校验' }));
-  }
+  if (!validation.ok) return h(ErrorPanel, { errors: validation.errors, code, title: '卡片结果未通过校验' });
   const displayCard = summary
     ? { ...card, title: card.title || summary, subtitle: card.subtitle || (card.title ? summary : '') }
     : card;
-  return h(GuiErrorBoundary, { code, resetKey: props.callId },
-    h(GuiCard, { ...props, card: displayCard, code: JSON.stringify(displayCard), streaming: false }));
+  return h(GuiCard, {
+    ...props,
+    validatedCard: displayCard,
+    validatedWarnings: validation.warnings,
+    code,
+    streaming: false,
+  });
 }
 
 function composerIsEmpty(state) {
@@ -1387,38 +2095,61 @@ function composerIsEmpty(state) {
 }
 
 function ensureStyles() {
-  if (typeof document === 'undefined' || document.getElementById('dsh-genui-gallery-styles')) return;
+  if (typeof document === 'undefined') return () => {};
+  const existing = document.getElementById('dsh-genui-gallery-styles');
+  if (existing) {
+    existing.textContent = GENUI_STYLES;
+    return () => {
+      if (existing.parentNode) existing.remove();
+    };
+  }
   const style = document.createElement('style');
   style.id = 'dsh-genui-gallery-styles';
   style.setAttribute('data-dsh-genui-gallery', '');
   style.textContent = GENUI_STYLES;
   document.head.appendChild(style);
+  return () => {
+    if (style.parentNode) style.remove();
+  };
 }
 
 const ClientPlugin = {
   inject: ['slots'],
   apply(ctx) {
-    ensureStyles();
-    const disposers = [];
-    disposers.push(ctx.slots.inject('conversation.chat.markdown.fence', () => ctx.slots.register({
-      name: 'GenUI Gallery',
+    ctx.effect(() => ensureStyles());
+    ctx.effect(() => () => clearAllCardStates());
+    ctx.effect(() => ctx.slots.inject('conversation.chat.markdown.fence', () => ctx.slots.register({
+      name: 'conversation.chat.markdown.fence',
       id: 'genui-gallery/card',
-      key: 'gui',
       order: 0,
       inject: (sessionId) => ({ sessionId }),
-    }, (props) => React.createElement(GuiCard, { ...props, config: runtimeConfig }))));
-    disposers.push(ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({
-      name: 'GenUI Gallery',
+    }, (props) => React.createElement(FenceLayer, { ...props, config: runtimeConfig }))));
+    ctx.effect(() => ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({
+      name: 'tool.call.toolview',
       id: 'genui-gallery/render-ui',
       key: 'render_ui',
       order: 0,
       inject: (sessionId) => ({ sessionId }),
     }, (props) => React.createElement(RenderUiRow, { ...props, config: runtimeConfig }))));
-    if (typeof ctx.on === 'function') disposers.push(ctx.on('session/disposed', ({ session }) => clearCardSession(session.id)));
-    return () => disposers.forEach((dispose) => dispose?.());
+    const initialScheme = ctx.get?.('theme')?.getTheme?.()?.active?.colorScheme ?? ctx.theme?.getTheme?.()?.active?.colorScheme;
+    if ((initialScheme === 'dark' || initialScheme === 'light') && typeof setMermaidThemeHint === 'function') {
+      setMermaidThemeHint(initialScheme);
+    }
+    ctx.effect(() => () => {
+      if (typeof setMermaidThemeHint === 'function') setMermaidThemeHint(null);
+    });
+    if (typeof ctx.on === 'function') {
+      ctx.effect(() => ctx.on('connection/reset', () => clearAllCardStates()));
+      ctx.effect(() => ctx.on('theme/change', (snapshot) => {
+        const scheme = snapshot?.active?.colorScheme;
+        if ((scheme === 'dark' || scheme === 'light') && typeof setMermaidThemeHint === 'function') {
+          setMermaidThemeHint(scheme);
+        }
+      }));
+    }
   },
 };
 
-    return { ...ClientPlugin, GuiCard, RenderUiRow, clearCardSession };
+    return { ...ClientPlugin, GuiCard, RenderUiRow, MermaidDiagram, clearCardSession, clearAllCardStates };
   },
 });

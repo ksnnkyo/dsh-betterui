@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "gallery-diagram",
+  "title": "请求处理架构与流程",
+  "subtitle": "网关鉴权、缓存与后端服务流转",
+  "blocks": [
+    {
+      "type": "mermaid",
+      "code": "flowchart LR\n  Client[客户端] --> Gateway[API 网关]\n  Gateway --> Auth{鉴权}\n  Auth -- 失败 --> Reject[401 拒绝]\n  Auth -- 通过 --> Cache[(Redis 缓存)]\n  Cache -- 命中 --> Resp[返回结果]\n  Cache -- 未命中 --> Service[业务服务] --> DB[(主数据库)] --> Resp",
+      "caption": "核心请求链路示意图"
+    },
+    {
+      "type": "kv",
+      "columns": 3,
+      "items": [
+        { "k": "缓存命中率", "v": "92.4%" },
+        { "k": "鉴权耗时", "v": "4ms" },
+        { "k": "降级策略", "v": "只读回源" }
+      ]
+    }
+  ]
+}

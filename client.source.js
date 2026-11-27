@@ -10,7 +10,7 @@ function notifyCardState(key) {
   if (listeners) listeners.forEach((listener) => listener());
 }
 
-function readCardState(key, initial) {
+export function readCardState(key, initial) {
   if (!key || !cardStateStore.has(key)) return initial;
   return cardStateStore.get(key);
 }
@@ -30,17 +30,22 @@ function pruneCardStates(sessionPrefix) {
   }
 }
 
-function writeCardState(key, value, sessionPrefix) {
+export function writeCardState(key, value, sessionPrefix) {
   cardStateStore.delete(key);
   cardStateStore.set(key, value);
   pruneCardStates(sessionPrefix);
   notifyCardState(key);
 }
 
-function clearCardSession(sessionId) {
+export function clearCardSession(sessionId) {
   const prefix = `${encodeURIComponent(String(sessionId))}::`;
   for (const key of [...cardStateStore.keys()]) if (key.startsWith(prefix)) cardStateStore.delete(key);
   for (const key of [...cardStateListeners.keys()]) if (key.startsWith(prefix)) cardStateListeners.delete(key);
+}
+
+export function clearAllCardStates() {
+  cardStateStore.clear();
+  cardStateListeners.clear();
 }
 
 function cardStateKey(props, card) {
@@ -86,17 +91,21 @@ function useCardState(name, initial, stateKey) {
   return key ? [stored, setStored] : [fallback, setFallback];
 }
 
-function WarningsPanel({ warnings }) {
+export function WarningsPanel({ warnings }) {
   const h = React.createElement;
   if (!warnings?.length) return null;
-  return h('details', { className: 'dsh-genui-warnings' },
-    h('summary', null, `${warnings.length} 条提示`),
-    h('ul', null, warnings.map((warning, index) => h('li', { key: index }, h('code', null, warning.path), ' ', warning.message))));
+  return h('div', { className: 'dsh-genui-warnings', role: 'status', 'aria-live': 'polite' },
+    h('details', null,
+      h('summary', null, `${warnings.length} 条提示`),
+      h('ul', null, warnings.map((warning, index) => h('li', { key: index }, h('code', null, warning.path), ' ', warning.message)))));
 }
 
 function ErrorPanel({ errors, code, title = '卡片未能渲染' }) {
   const h = React.createElement;
   const [copied, setCopied] = React.useState(false);
+  React.useEffect?.(() => {
+    setCopied(false);
+  }, [code]);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(code || '');
@@ -138,7 +147,7 @@ class GuiErrorBoundary extends React.Component {
 
 const emptyUseInput = (selector) => selector(null);
 
-function CardView({ card, warnings, props, titleOverride }) {
+function CardView({ card, warnings, props }) {
   const h = React.createElement;
   const useInput = props.useInput || emptyUseInput;
   const inputState = useInput((state) => state);
@@ -171,17 +180,26 @@ function CardView({ card, warnings, props, titleOverride }) {
     runAction,
   };
   return h('article', { className: 'dsh-genui-card', 'data-card-id': card.id || undefined },
-    card.title || titleOverride || card.subtitle ? h('header', { className: 'dsh-genui-header' },
-      card.title || titleOverride ? h('h3', { className: 'dsh-genui-title' }, card.title || titleOverride) : null,
+    card.title || card.subtitle ? h('header', { className: 'dsh-genui-header' },
+      card.title ? h('h3', { className: 'dsh-genui-title' }, card.title) : null,
       card.subtitle ? h('div', { className: 'dsh-genui-subtitle' }, card.subtitle) : null) : null,
     h(WarningsPanel, { warnings }),
     h('div', { className: 'dsh-genui-blocks' }, card.blocks.map((block, index) => {
       const Renderer = blockRenderers[block.type];
+      if (!Renderer) return null;
       const blockCtx = {
         ...ctx,
         useCardState: (name, initial) => useCardState(`${block.type}:${index}:${name}`, initial, stateKey),
       };
-      return Renderer ? h(Renderer, { key: index, block, ctx: blockCtx }) : null;
+      const node = h(Renderer, { key: index, block, ctx: blockCtx });
+      if (block.type === 'mermaid') {
+        return h(GuiErrorBoundary, {
+          key: index,
+          code: block.code,
+          resetKey: `${stateKey || 'card'}:mermaid:${index}:${block.code}`,
+        }, node);
+      }
+      return node;
     })),
     card.caption ? h('div', { className: 'dsh-genui-caption' }, card.caption) : null,
     feedback ? h('div', { className: 'dsh-genui-feedback', role: 'status' }, feedback) : null);
@@ -204,15 +222,25 @@ export function GuiCard(props) {
   if (parser.current.identity !== identity) parser.current = { identity, state: null };
   const code = typeof props.code === 'string' ? props.code : '';
   const config = props.config || runtimeConfig;
-  const parsed = React.useMemo(() => props.streaming ? null : DSL.parseCard(code), [code, props.streaming]);
-  const validation = React.useMemo(() => parsed?.ok ? DSL.validateCard(parsed.card, config) : null, [parsed, config]);
+  const hasPrevalidated = !props.streaming && Boolean(props.validatedCard);
+  const parsed = React.useMemo(
+    () => (props.streaming || hasPrevalidated ? null : DSL.parseCard(code)),
+    [code, props.streaming, hasPrevalidated],
+  );
+  const validation = React.useMemo(
+    () => (hasPrevalidated ? null : (parsed?.ok ? DSL.validateCard(parsed.card, config) : null)),
+    [parsed, config, hasPrevalidated],
+  );
   let content;
-  if (props.streaming) {
+  if (hasPrevalidated) {
+    content = h(GuiErrorBoundary, { code, resetKey: `${identity}:prevalidated` },
+      h(CardView, { card: props.validatedCard, warnings: props.validatedWarnings || [], props }));
+  } else if (props.streaming) {
     const result = DSL.parseCardStream(code, parser.current.state, config);
     parser.current.state = result.state;
     if (result.card) {
       const streamValidation = DSL.validateCard(result.card, config);
-      content = h(GuiErrorBoundary, { code, resetKey: `${identity}:stream` }, h(CardView, { card: result.card, warnings: streamValidation.warnings, props, titleOverride: props.titleOverride }));
+      content = h(GuiErrorBoundary, { code, resetKey: `${identity}:stream` }, h(CardView, { card: result.card, warnings: streamValidation.warnings, props }));
     } else {
       content = h(CardSkeleton, { title: result.title });
     }
@@ -220,13 +248,79 @@ export function GuiCard(props) {
     content = h(ErrorPanel, { errors: parsed.errors, code });
   } else {
     content = validation.ok
-      ? h(GuiErrorBoundary, { code, resetKey: `${identity}:final` }, h(CardView, { card: parsed.card, warnings: validation.warnings, props, titleOverride: props.titleOverride }))
+      ? h(GuiErrorBoundary, { code, resetKey: `${identity}:final` }, h(CardView, { card: parsed.card, warnings: validation.warnings, props }))
       : h(ErrorPanel, { errors: validation.errors, code });
   }
   return h('div', { className: 'dsh-genui-toolview' }, content);
 }
 
+const STANDALONE_MERMAID_MAX_CHARS = 20000;
+
+function evaluateJsonFallbackCard(lang, code, streaming, config) {
+  if (streaming || typeof code !== 'string' || (lang !== 'json' && lang !== '')) return null;
+  const maxBytes = config?.maxCardBytes ?? DSL.DEFAULT_MAX_CARD_BYTES;
+  if (code.length > maxBytes) return null;
+  let card;
+  try {
+    const value = JSON.parse(code);
+    if (value?.version === 1 && Array.isArray(value.blocks)) card = value;
+  } catch {
+    return null;
+  }
+  if (!card) return null;
+  const validation = DSL.validateCard(card, config);
+  return validation.ok ? { card, warnings: validation.warnings } : null;
+}
+
+function FenceLayer(props) {
+  const h = React.createElement;
+  const config = props.config || runtimeConfig;
+  const lang = String(props.lang || '').trim().toLowerCase();
+  const fallback = typeof React.useMemo === 'function'
+    ? React.useMemo(() => evaluateJsonFallbackCard(lang, props.code, props.streaming, config), [lang, props.code, props.streaming, config])
+    : evaluateJsonFallbackCard(lang, props.code, props.streaming, config);
+  if (lang === 'gui') return h(GuiCard, { ...props, config });
+  if (lang === 'mermaid') {
+    if (props.streaming || typeof props.code !== 'string' || !props.code.trim()) return props.children;
+    if (Array.from(props.code).length > STANDALONE_MERMAID_MAX_CHARS) {
+      return h('div', { className: 'dsh-genui-toolview' },
+        h(ErrorPanel, {
+          errors: [{ path: 'mermaid', message: `Mermaid diagram exceeds the ${STANDALONE_MERMAID_MAX_CHARS}-character limit.` }],
+          code: props.code,
+          title: '图示未能渲染',
+        }));
+    }
+    return h('div', { className: 'dsh-genui-toolview' },
+      h(GuiErrorBoundary, { code: props.code, resetKey: `mermaid:${props.code}` },
+        h('article', { className: 'dsh-genui-card dsh-genui-mermaid-card' },
+          h(MermaidDiagram, { code: props.code }))));
+  }
+  if (!fallback) return props.children;
+  return h(GuiCard, {
+    ...props,
+    validatedCard: fallback.card,
+    validatedWarnings: fallback.warnings,
+    streaming: false,
+    config,
+  });
+}
+
+function safeToolCardCode(block) {
+  try {
+    const card = block?.args?.value?.('card');
+    return card === undefined ? '' : JSON.stringify(card, null, 2);
+  } catch {
+    return '';
+  }
+}
+
 export function RenderUiRow(props) {
+  const h = React.createElement;
+  const fallbackCode = safeToolCardCode(props.block);
+  return h(GuiErrorBoundary, { resetKey: props.callId, code: fallbackCode }, h(RenderUiRowContent, props));
+}
+
+function RenderUiRowContent(props) {
   const h = React.createElement;
   const block = props.block || {};
   const phase = props.phase || 'preparing';
@@ -235,22 +329,24 @@ export function RenderUiRow(props) {
   const summary = block.args?.text?.('summary') || '';
   const result = block.meta;
   const code = JSON.stringify(card ?? {}, null, 2);
-  if (props.block?.isError || result?.ok !== true) {
+  if (block.isError || result?.ok !== true) {
     const errors = result?.errors || [{ path: '$', message: '工具返回了错误。' }];
-    return h(GuiErrorBoundary, { code },
-      h('section', { className: 'dsh-genui-toolrow dsh-genui-toolrow-error', role: 'alert' },
-        h('strong', null, '卡片被拒绝'),
-        errors.map((error, index) => h('span', { key: index }, h('code', null, error.path), ' ', error.message))));
+    return h('section', { className: 'dsh-genui-toolrow dsh-genui-toolrow-error', role: 'alert' },
+      h('strong', null, '卡片被拒绝'),
+      errors.map((error, index) => h('span', { key: index }, h('code', null, error.path), ' ', error.message)));
   }
   const validation = DSL.validateCard(card, props.config || runtimeConfig);
-  if (!validation.ok) {
-    return h(GuiErrorBoundary, { code }, h(ErrorPanel, { errors: validation.errors, code, title: '卡片结果未通过校验' }));
-  }
+  if (!validation.ok) return h(ErrorPanel, { errors: validation.errors, code, title: '卡片结果未通过校验' });
   const displayCard = summary
     ? { ...card, title: card.title || summary, subtitle: card.subtitle || (card.title ? summary : '') }
     : card;
-  return h(GuiErrorBoundary, { code, resetKey: props.callId },
-    h(GuiCard, { ...props, card: displayCard, code: JSON.stringify(displayCard), streaming: false }));
+  return h(GuiCard, {
+    ...props,
+    validatedCard: displayCard,
+    validatedWarnings: validation.warnings,
+    code,
+    streaming: false,
+  });
 }
 
 function composerIsEmpty(state) {
@@ -258,34 +354,57 @@ function composerIsEmpty(state) {
 }
 
 function ensureStyles() {
-  if (typeof document === 'undefined' || document.getElementById('dsh-genui-gallery-styles')) return;
+  if (typeof document === 'undefined') return () => {};
+  const existing = document.getElementById('dsh-genui-gallery-styles');
+  if (existing) {
+    existing.textContent = GENUI_STYLES;
+    return () => {
+      if (existing.parentNode) existing.remove();
+    };
+  }
   const style = document.createElement('style');
   style.id = 'dsh-genui-gallery-styles';
   style.setAttribute('data-dsh-genui-gallery', '');
   style.textContent = GENUI_STYLES;
   document.head.appendChild(style);
+  return () => {
+    if (style.parentNode) style.remove();
+  };
 }
 
 export const ClientPlugin = {
   inject: ['slots'],
   apply(ctx) {
-    ensureStyles();
-    const disposers = [];
-    disposers.push(ctx.slots.inject('conversation.chat.markdown.fence', () => ctx.slots.register({
-      name: 'GenUI Gallery',
+    ctx.effect(() => ensureStyles());
+    ctx.effect(() => () => clearAllCardStates());
+    ctx.effect(() => ctx.slots.inject('conversation.chat.markdown.fence', () => ctx.slots.register({
+      name: 'conversation.chat.markdown.fence',
       id: 'genui-gallery/card',
-      key: 'gui',
       order: 0,
       inject: (sessionId) => ({ sessionId }),
-    }, (props) => React.createElement(GuiCard, { ...props, config: runtimeConfig }))));
-    disposers.push(ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({
-      name: 'GenUI Gallery',
+    }, (props) => React.createElement(FenceLayer, { ...props, config: runtimeConfig }))));
+    ctx.effect(() => ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({
+      name: 'tool.call.toolview',
       id: 'genui-gallery/render-ui',
       key: 'render_ui',
       order: 0,
       inject: (sessionId) => ({ sessionId }),
     }, (props) => React.createElement(RenderUiRow, { ...props, config: runtimeConfig }))));
-    if (typeof ctx.on === 'function') disposers.push(ctx.on('session/disposed', ({ session }) => clearCardSession(session.id)));
-    return () => disposers.forEach((dispose) => dispose?.());
+    const initialScheme = ctx.get?.('theme')?.getTheme?.()?.active?.colorScheme ?? ctx.theme?.getTheme?.()?.active?.colorScheme;
+    if ((initialScheme === 'dark' || initialScheme === 'light') && typeof setMermaidThemeHint === 'function') {
+      setMermaidThemeHint(initialScheme);
+    }
+    ctx.effect(() => () => {
+      if (typeof setMermaidThemeHint === 'function') setMermaidThemeHint(null);
+    });
+    if (typeof ctx.on === 'function') {
+      ctx.effect(() => ctx.on('connection/reset', () => clearAllCardStates()));
+      ctx.effect(() => ctx.on('theme/change', (snapshot) => {
+        const scheme = snapshot?.active?.colorScheme;
+        if ((scheme === 'dark' || scheme === 'light') && typeof setMermaidThemeHint === 'function') {
+          setMermaidThemeHint(scheme);
+        }
+      }));
+    }
   },
 };

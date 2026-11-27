@@ -17,6 +17,7 @@ import {
   validateSchemaValue,
 } from '../lib/dsl.js';
 import { createRepairLedger, extractClosedGuiFences, planTurnRepair } from '../lib/repair.js';
+import { getChartYDomain, niceScale, niceTicks } from '../renderers/chart.js';
 
 const examples = {
   text: { type: 'text', text: 'Hello' },
@@ -32,6 +33,7 @@ const examples = {
   timeline: { type: 'timeline', items: [{ label: 'Started', at: 'Today' }] },
   divider: { type: 'divider', label: 'Section' },
   code: { type: 'code', language: 'json', text: '{"ok":true}' },
+  mermaid: { type: 'mermaid', code: 'flowchart LR\n  A[Start] --> B[End]', caption: 'Flow' },
 };
 
 function card(block, extra = {}) {
@@ -48,12 +50,12 @@ function feed(code, options = {}) {
   return result;
 }
 
-test('schema is a version 1 contract with the closed 13-block catalog', () => {
+test('schema is a version 1 contract with the closed 14-block catalog', () => {
   assert.equal(schema.$schema, 'https://json-schema.org/draft/2020-12/schema');
   assert.equal(schema.properties.version.const, DSL_VERSION);
-  assert.equal(schema.$defs.block.oneOf.length, 13);
-  assert.equal(getBlockCatalog().length, 13);
-  assert.equal(getSpec().blockCount, 13);
+  assert.equal(schema.$defs.block.oneOf.length, 14);
+  assert.equal(getBlockCatalog().length, 14);
+  assert.equal(getSpec().blockCount, 14);
   assert.deepEqual(getBlockCatalog().map((block) => block.type).sort(), Object.keys(examples).sort());
   for (const block of getBlockCatalog()) {
     const definition = schema.$defs[block.type];
@@ -62,15 +64,34 @@ test('schema is a version 1 contract with the closed 13-block catalog', () => {
   }
 });
 
-test('all six gallery cards validate without errors', () => {
-  assert.equal(galleryCards.length, 6);
+test('all seven gallery cards validate without errors', () => {
+  assert.equal(galleryCards.length, 7);
   for (const example of galleryCards) {
     const result = validateCard(example);
     assert.equal(result.ok, true, `${example.id}: ${JSON.stringify(result.errors)}`);
     assert.equal(result.blockCount, example.blocks.length);
   }
   const diskCards = fs.readdirSync(new URL('../gallery/', import.meta.url)).filter((file) => file.endsWith('.json')).map((file) => JSON.parse(fs.readFileSync(new URL(`../gallery/${file}`, import.meta.url), 'utf8')));
-  assert.equal(diskCards.length, 6);
+  assert.equal(diskCards.length, 7);
+});
+
+test('chart ticks use 4-6 nice values and stacked domains include totals', () => {
+  for (const [min, max] of [[0, 1], [0, 100], [-2.64, 5.64], [1.01, 1.19], [-100, -1]]) {
+    const ticks = niceTicks(min, max);
+    assert.ok(ticks.length >= 4 && ticks.length <= 6, `${min}..${max}: ${ticks.join(', ')}`);
+  }
+  const padded = niceScale(-0.08, 1.08);
+  assert.equal(padded.min, -0.08);
+  assert.equal(padded.max, 1.08);
+  const minimalExpansion = niceScale(2.01, 9.99);
+  assert.equal(minimalExpansion.min, 2);
+  assert.equal(minimalExpansion.max, 10);
+  assert.deepEqual(minimalExpansion.ticks, [2, 4, 6, 8, 10]);
+  const stacked = galleryCards.find((example) => example.id === 'gallery-charts').blocks.find((block) => block.type === 'chart' && block.stacked);
+  const domain = getChartYDomain(stacked);
+  assert.ok(domain.dataMin <= 0);
+  assert.ok(domain.dataMax >= 10);
+  assert.equal(domain.dataMax, 10.8);
 });
 
 test('every block has a positive and negative schema case', () => {
@@ -90,6 +111,13 @@ test('unknown fields, missing fields, wrong types and enum values have precise p
   assert.equal(typo.ok, false);
   assert.ok(typo.errors.some((error) => error.path === '.blocks[0].lable'));
   assert.ok(typo.errors.some((error) => error.path === '.blocks[0].text'));
+  assert.match(typo.errors.find((error) => error.path === '.blocks[0].lable').message,
+    /Allowed fields for text: type, text, tone, strong\./);
+
+  const tableExtra = validateCard(card({ ...examples.table, title: '表格', interactive: true }));
+  assert.ok(tableExtra.errors.some((error) => error.path === '.blocks[0].title'
+    && /Allowed fields for table: type, columns, rows, sortable, caption, maxRows\./.test(error.message)));
+  assert.ok(tableExtra.errors.some((error) => error.path === '.blocks[0].interactive'));
 
   const wrongType = validateCard(card({ type: 'chart', variant: 'line', series: [{ name: 'A', points: [{ x: 0, y: 'n/a' }] }] }));
   assert.ok(wrongType.errors.some((error) => error.path === '.blocks[0].series[0].points[0].y'));
@@ -123,6 +151,10 @@ test('semantic validation enforces keys, finite numbers, progress and select opt
   const overflow = validateCardInput('{"version":1,"blocks":[{"type":"stats","items":[{"label":"A","value":1e400},{"label":"B","value":1}]}]}');
   assert.equal(overflow.ok, false);
   assert.ok(overflow.errors.some((error) => /finite/.test(error.message)));
+
+  const blankMermaid = validateCard(card({ type: 'mermaid', code: '   \n\t  ' }));
+  assert.equal(blankMermaid.ok, false);
+  assert.ok(blankMermaid.errors.some((error) => error.path === '.blocks[0].code'));
 });
 
 test('configured block and normalized UTF-8 byte limits are enforced', () => {
@@ -186,7 +218,13 @@ test('streaming waits for number boundaries and supports arrays and single block
   assert.equal(finished.status, 'card');
   assert.equal(finished.card.blocks[0].items[0].value, 123);
   assert.equal(feed(JSON.stringify([examples.text, examples.divider])).card.blocks.length, 2);
+  assert.equal(parseCardStream('{"type":"text","text":"x"').card, null);
+  assert.equal(parseCardStream('{"type":"text","text":"x"}').card.blocks.length, 1);
   assert.equal(feed(JSON.stringify(examples.text)).card.blocks.length, 1);
+  const invalidSingle = parseCardStream('{"type":"text","text":42}');
+  assert.equal(invalidSingle.status, 'error');
+  assert.equal(invalidSingle.card, null);
+  assert.ok(invalidSingle.errors.some((error) => error.path === '.blocks[0].text'));
 });
 
 test('streaming keeps lastGood, stops at an invalid completed block and resets replaced input', () => {
@@ -226,6 +264,7 @@ test('prompt modes and machine-readable spec stay aligned with the schema', () =
   for (const mode of ['mini', 'standard', 'plus']) {
     const text = promptText(mode, { maxBlocks: 7, maxCardBytes: 4096 });
     assert.ok(text.includes('```gui'));
+    assert.ok(text.includes('```mermaid'));
     assert.ok(text.includes('1..7'));
     assert.ok(text.includes('4096'));
   }
@@ -234,11 +273,26 @@ test('prompt modes and machine-readable spec stay aligned with the schema', () =
     assert.ok(standard.includes(`- ${block.type}:`), block.type);
     for (const field of block.fields) assert.ok(standard.includes(`${field.name}`), `${block.type}.${field.name}`);
   }
+  const mini = promptText('mini');
+  assert.equal(mini.match(/^\d+\. /gm).length, 6);
   const plus = promptText('plus');
-  for (const example of galleryCards) assert.ok(plus.includes(example.id));
+  const gallerySection = plus.split('## Gallery examples\n')[1].split('\n\n## Stable card ids')[0];
+  const exampleLines = gallerySection.split('\n');
+  assert.equal(exampleLines.length, 7);
+  for (const [index, example] of galleryCards.entries()) {
+    assert.equal(exampleLines[index], `- ${example.id}: ${JSON.stringify(example)}`);
+  }
   const spec = getSpec({ maxBlocks: 5, maxCardBytes: 2048 });
   assert.deepEqual(spec.limits, { maxBlocks: 5, maxCardBytes: 2048 });
   assert.equal(validateSchemaValue(card(examples.text)).length, 0);
+});
+
+test('prompt keeps card identity fields at the top level', () => {
+  for (const mode of ['mini', 'standard', 'plus']) {
+    const text = promptText(mode);
+    assert.match(text, /id only on the card object/, mode);
+    assert.match(text, /never inside a block/, mode);
+  }
 });
 
 function sessionEvent(type, data) {
@@ -292,6 +346,9 @@ test('repair plans one prompt from invalid cards in only the current root-agent 
   assert.equal(plan.userMessages.length, 1);
   assert.match(plan.prompt, /^\[genui\]/);
   assert.match(plan.prompt, /fence 1 \.blocks\[0\]\.text/);
+  const unknownField = '```gui\n{"version":1,"blocks":[{"type":"text","text":"ok","interactive":true}]}\n```';
+  const unknownPlan = planTurnRepair(repairSnapshot({ texts: [unknownField] }), 2);
+  assert.match(unknownPlan.prompt, /Allowed fields for text: type, text, tone, strong\./);
   assert.equal(planTurnRepair(snapshot, 1), null);
   assert.equal(planTurnRepair({ ...snapshot, session: { ...snapshot.session, origin: 'subagent' } }, 2), null);
 });
@@ -302,6 +359,19 @@ test('repair skips valid cards, repair-source turns and non-user context turns',
   assert.equal(planTurnRepair(repairSnapshot({ texts: [valid] }), 2), null);
   assert.equal(planTurnRepair(repairSnapshot({ texts: [invalid], source: { kind: 'genui-repair' } }), 2), null);
   assert.equal(planTurnRepair(repairSnapshot({ texts: [invalid], source: { kind: 'agent-context' } }), 2), null);
+});
+
+test('repair moves form identity from the block to the card object', () => {
+  const invalidCard = card({ ...examples.form, id: 'form-state' }, { id: 'promo-release-plan' });
+  const invalid = `\`\`\`gui\n${JSON.stringify(invalidCard)}\n\`\`\``;
+  const plan = planTurnRepair(repairSnapshot({ texts: [invalid] }), 2);
+  assert.match(plan.prompt, /fence 1 \.blocks\[0\]\.id/);
+  assert.match(plan.prompt, /Allowed fields for form: type, fields, submitLabel, submitPrompt, mode\./);
+  const corrected = structuredClone(invalidCard);
+  delete corrected.blocks[0].id;
+  assert.equal(validateCard(corrected).ok, true);
+  const valid = `\`\`\`gui\n${JSON.stringify(corrected)}\n\`\`\``;
+  assert.equal(planTurnRepair(repairSnapshot({ texts: [valid] }), 2), null);
 });
 
 test('repair ledger admits each original user message once and clears released sessions', () => {

@@ -1,19 +1,37 @@
-function niceStep(range, targetTicks = 5) {
-  if (!Number.isFinite(range) || range <= 0) return 1;
-  const rough = range / Math.max(1, targetTicks - 1);
-  const power = 10 ** Math.floor(Math.log10(rough));
-  const fraction = rough / power;
-  const nice = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10;
-  return nice * power;
+function tickScale(min, max, step, expand) {
+  const first = (expand ? Math.floor(min / step) : Math.ceil(min / step)) * step;
+  const last = (expand ? Math.ceil(max / step) : Math.floor(max / step)) * step;
+  const intervals = last < first ? -1 : Math.round((last - first) / step);
+  return { min: first, max: last, count: intervals + 1 };
 }
 
-function niceTicks(min, max, targetTicks = 5) {
-  if (min === max) return [min];
-  const step = niceStep(max - min, targetTicks);
-  const first = Math.ceil(min / step) * step;
-  const ticks = [];
-  for (let value = first; value <= max + step * 0.001 && ticks.length < 12; value += step) ticks.push(Number(value.toPrecision(12)));
-  return ticks;
+function materializeTicks(scale, step) {
+  return Array.from({ length: scale.count }, (_, index) => Number((scale.min + index * step).toPrecision(12)));
+}
+
+export function niceScale(min, max, targetTicks = 5) {
+  if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) return { min, max, ticks: min === max ? [min] : [] };
+  const range = max - min;
+  const rough = range / Math.max(1, targetTicks - 1);
+  if (!Number.isFinite(rough) || rough <= 0) return { min, max, ticks: [min, max] };
+  const power = 10 ** Math.floor(Math.log10(rough));
+  const steps = [1, 2, 2.5, 5, 10].map((factor) => factor * power);
+  let best = null;
+  for (const expand of [false, true]) {
+    for (const step of steps) {
+      const scale = tickScale(min, max, step, expand);
+      if (scale.count < 4 || scale.count > 6) continue;
+      const expansion = expand ? (min - scale.min) + (scale.max - max) : 0;
+      const score = Math.abs(scale.count - targetTicks) + expansion / range;
+      if (!best || score < best.score) best = { ...scale, step, score };
+    }
+    if (best) return { min: expand ? best.min : min, max: expand ? best.max : max, ticks: materializeTicks(best, best.step) };
+  }
+  return { min, max, ticks: [min, max] };
+}
+
+export function niceTicks(min, max, targetTicks = 5) {
+  return niceScale(min, max, targetTicks).ticks;
 }
 
 function formatTick(value) {
@@ -44,12 +62,63 @@ function linearPath(points) {
   return points.map((point, index) => `${index ? 'L' : 'M'} ${point[0]} ${point[1]}`).join(' ');
 }
 
+export function getChartYDomain(block) {
+  const allPoints = block.series.flatMap((series) => series.points);
+  let values = allPoints.map((point) => point.y);
+  if (block.variant === 'bar') {
+    values = [0, ...values];
+    if (block.stacked) {
+      const totals = new Map();
+      for (const point of allPoints) {
+        const key = String(point.x);
+        const total = totals.get(key) || { positive: 0, negative: 0 };
+        if (point.y >= 0) total.positive += point.y;
+        else total.negative += point.y;
+        totals.set(key, total);
+      }
+      values = [0, ...[...totals.values()].flatMap((total) => [total.positive, total.negative])];
+    }
+  }
+  let dataMin = Math.min(...values);
+  let dataMax = Math.max(...values);
+  if (dataMin === dataMax) {
+    const padding = dataMin === 0 ? 1 : Math.abs(dataMin) * 0.08 || 1;
+    dataMin -= padding;
+    dataMax += padding;
+  } else {
+    const padding = (dataMax - dataMin) * 0.08;
+    dataMin -= padding;
+    dataMax += padding;
+  }
+  return { dataMin, dataMax };
+}
+
+function useChartWidth() {
+  const ref = React.useRef(null);
+  const [width, setWidth] = React.useState(720);
+  React.useEffect(() => {
+    const element = ref.current;
+    if (!element) return undefined;
+    const update = (entries) => {
+      const entry = Array.isArray(entries) ? entries[0] : entries;
+      const next = Math.round(entry?.contentRect?.width ?? element.getBoundingClientRect().width);
+      if (next > 0) setWidth(Math.max(240, next));
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width];
+}
+
 export function ChartRenderer({ block }) {
   const h = React.createElement;
   const clipId = `dsh-genui-clip-${React.useId().replace(/[^A-Za-z0-9_-]/g, '')}`;
-  const width = 720;
-  const height = 300;
-  const margin = { top: 18, right: 18, bottom: 44, left: 62 };
+  const [figureRef, width] = useChartWidth();
+  const height = Math.max(180, Math.min(220, Math.round(width * 0.3)));
+  const margin = { top: 14, right: 16, bottom: 38, left: 54 };
   const plotWidth = width - margin.left - margin.right;
   const plotHeight = height - margin.top - margin.bottom;
   const allPoints = block.series.flatMap((series) => series.points);
@@ -66,34 +135,29 @@ export function ChartRenderer({ block }) {
       xMax += 0.5;
     }
   }
-  const yValues = allPoints.map((point) => point.y);
-  let dataMin = Math.min(...yValues);
-  let dataMax = Math.max(...yValues);
-  if (dataMin === dataMax) {
-    const padding = dataMin === 0 ? 1 : Math.abs(dataMin) * 0.08 || 1;
-    dataMin -= padding;
-    dataMax += padding;
-  } else {
-    const padding = (dataMax - dataMin) * 0.08;
-    dataMin -= padding;
-    dataMax += padding;
-  }
+  const { dataMin, dataMax } = getChartYDomain(block);
   const yMin = block.yMin ?? dataMin;
   const yMax = block.yMax ?? dataMax;
   const safeYMin = Number.isFinite(yMin) ? yMin : dataMin;
   const safeYMax = Number.isFinite(yMax) && yMax > safeYMin ? yMax : dataMax;
+  const yDomain = niceScale(safeYMin, safeYMax, 5);
+  const xDomain = numericX ? niceScale(xMin, xMax, 6) : null;
   const xScale = (value) => {
     if (!numericX) {
       const index = Math.max(0, xLabels.indexOf(String(value)));
       return margin.left + (allX.length <= 1 ? plotWidth / 2 : (index + 0.5) * (plotWidth / allX.length));
     }
-    return margin.left + ((value - xMin) / (xMax - xMin)) * plotWidth;
+    return margin.left + ((value - xDomain.min) / (xDomain.max - xDomain.min)) * plotWidth;
   };
-  const yScale = (value) => margin.top + ((safeYMax - value) / (safeYMax - safeYMin)) * plotHeight;
-  const yTicks = niceTicks(safeYMin, safeYMax, 5);
-  const xTicks = numericX
-    ? niceTicks(xMin, xMax, 6).map((value) => ({ value, label: formatTick(value) }))
-    : xLabels.map((label, index) => ({ value: index, label })).filter((_, index, labels) => labels.length <= 8 || index % Math.ceil(labels.length / 8) === 0);
+  const yScale = (value) => margin.top + ((yDomain.max - value) / (yDomain.max - yDomain.min)) * plotHeight;
+  const yTicks = yDomain.ticks;
+  const maxXTicks = Math.max(2, Math.min(8, Math.floor(plotWidth / 64)));
+  const tickLabels = numericX
+    ? xDomain.ticks.map((value) => ({ value, label: formatTick(value) }))
+    : xLabels.map((label, index) => ({ value: index, label }));
+  const xTicks = tickLabels.length <= maxXTicks
+    ? tickLabels
+    : Array.from({ length: maxXTicks }, (_, index) => tickLabels[Math.round(index * (tickLabels.length - 1) / (maxXTicks - 1))]);
   const zeroY = yScale(0);
   const baseline = Math.max(margin.top, Math.min(margin.top + plotHeight, zeroY));
   const seriesPaths = block.series.map((series) => series.points.map((point) => [xScale(point.x), yScale(point.y)]));
@@ -165,7 +229,7 @@ export function ChartRenderer({ block }) {
     });
   }
 
-  return h('figure', { className: 'dsh-genui-chart' },
+  return h('figure', { className: 'dsh-genui-chart', ref: figureRef },
     h('svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': summary, className: 'dsh-genui-chart-svg' },
       h('g', { clipPath: `url(#${clipId})` }, marks),
       children),

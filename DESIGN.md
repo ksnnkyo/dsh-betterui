@@ -32,9 +32,9 @@ Paseo 的 GenUI 之所以好用,不是因为组件多(88 个反而是负担),而
 
 ### 1.3 本设计的三条反制
 
-1. **原生 React,零外部运行时**:不引入任何 UI 库。图表用手写内联 SVG(折线/面积/柱/散点),表格/表单/进度条/时间线用 `h()` 直出。插件的 client bundle 只 `require` 宿主的共享模块(`react`、`react/jsx-runtime`),不产生额外网络请求。
-2. **只用官方围栏插槽**:注册 `conversation.chat.markdown.fence` 的一层,`key: 'gui'`。不改 `conversation.chat.node`,不碰推理节点,markdown/工具卡/流式全部仍由官方实现负责。这是宿主**明确文档化**的扩展点。
-3. **闭合的 DSL + 服务端校验 + 双通道输出**:一个 13 种块的封闭 DSL(而不是 88 个组件),服务端能在渲染前判定对错;`render_ui` 工具让模型在**同一轮内**拿到结构化错误并自修;turn-end 兜底做一次修复追问。
+1. **原生 React + 按需懒加载 Mermaid chunk**:不引入通用 UI 组件库。统计图表用手写内联 SVG(折线/面积/柱/散点),表格/表单/进度条/时间线用 `h()` 直出;主入口 `client.js` 只 `require` 宿主的共享 `react`,首屏零额外请求。流程图/架构图等图示依赖 `mermaid` 拆分为同级懒加载 chunk `client.mermaid.js`,仅在首次遇到 `mermaid` 围栏或 `mermaid` 块时通过 `require.async('./client.mermaid.js')` 按需加载。
+2. **只用官方围栏插槽**:注册 `conversation.chat.markdown.fence` 的一层无 `key` HOC,服务所有语言围栏。`gui` 直接进入流式卡片;`mermaid` 在流式结束后渲染为净化后的 SVG 图示;`json` 与无语言代码块仅在内容为完整合法 v1 卡片时自动渲染,其余代码块一律原样返回 `children`。不改 `conversation.chat.node`,不碰推理节点,markdown/工具卡/流式全部仍由官方实现负责。这是宿主**明确文档化**的扩展点。
+3. **闭合的 DSL + 服务端校验 + 双通道输出**:一个 14 种块的封闭 DSL(而不是 88 个组件),服务端能在渲染前判定对错;`render_ui` 工具让模型在**同一轮内**拿到结构化错误并自修;turn-end 兜底做一次修复追问。
 
 ---
 
@@ -45,7 +45,7 @@ Paseo 的 GenUI 之所以好用,不是因为组件多(88 个反而是负担),而
 
 | 能力 | 契约 |
 |---|---|
-| 围栏渲染 | `conversation.chat.markdown.fence`,`kind: 'hoc'`,`scope: 'session'`。注册 `{ name, id, key, order }`;`key` = 小写语言词。owner props:`{ lang, code, streaming, meta? }`;标准 session props 提供 `inputActions`、`useInput`。注册项用 `inject: (sessionId) => ({ sessionId })` 显式注入会话身份。**组件不渲染 `children` 即替换整块代码块**;渲染则包裹。`keyDomain` 已占用:`diff` / `math` / `patch`。声明见 `dsh-client-ui-chat/src/client/contract/slots.ts:433`,注册示例见 `dsh-cordis-client-runner/src/client/slot-catalog.ts:385-449` |
+| 围栏渲染 | `conversation.chat.markdown.fence`,`kind: 'hoc'`,`scope: 'session'`。注册 `{ name, id, order }` 的无 `key` 层服务所有 dispatch;owner props:`{ lang, code, streaming, meta? }`;标准 session props 提供 `inputActions`、`useInput`。注册项用 `inject: (sessionId) => ({ sessionId })` 显式注入会话身份。**组件不渲染 `children` 即替换整块代码块**;渲染则包裹。`keyDomain` 已占用:`diff` / `math` / `patch`。声明见 `dsh-client-ui-chat/src/client/contract/slots.ts:433`,注册示例见 `dsh-cordis-client-runner/src/client/slot-catalog.ts:385-449` |
 | 提示词注入 | `ctx.systemPrompt.section({ name, order, text, interpolate })`;`ctx.systemPrompt.variable(name, fn)`,文本内 `{{name}}` 插值。见 `dsh-system-prompt/README.md` |
 | 工具注册 | `ctx.tools.register(defineTool({ name, description, parameters, output: { schema, render, presentationMeta }, execute }))`。schema DSL:`string/number/integer/boolean/null/array/object/json/oneOf`。`presentationMeta` 把规范结果写入 tool block 的 `meta`。见 `dsh-tools/README.md` |
 | 工具卡渲染 | `tool.call.toolview`,`kind: 'keyed'`,`key` = 线上工具名。owner props 含 `phase: 'preparing'|'start'|'result'` 与 `callId`;参数按 `block.args.value()/text()` 读取,规范结果按 `block.meta` 读取,错误标记为 `block.isError`,没有顶层同名字段。见 `dsh-client-ui-tool/src/client/contract/slots.ts:23` |
@@ -68,7 +68,7 @@ Paseo 用 88 个组件、OpenTiny 用一整套 TinyVue 白名单。两者都是"
 - 模型对组件 props 的记忆永远是抽样,错误率高;
 - 前端必须有完整的组件运行时来解释任意 props。
 
-本设计反过来:**13 种块,字段固定**。好处是:
+本设计反过来:**14 种块,字段固定**。好处是:
 
 - prompt 常驻体积可控(mini 档 ~40 行);
 - 服务端能**穷举校验**——不是"看起来像",而是"字段名/类型/必填/取值范围全对";
@@ -126,6 +126,7 @@ Paseo 用 88 个组件、OpenTiny 用一整套 TinyVue 白名单。两者都是"
 | `timeline` | 竖向事件轨 | `items[{label,at?,text?,tone?}]` |
 | `divider` | 分隔线,可带标签 | `label` |
 | `code` | 纯文本代码/配置兜底,不做语法高亮运行时 | `language?` / `text` / `caption?` |
+| `mermaid` | 流程图/架构图/时序图/状态图/ER 图等 Mermaid 图示 | `code` / `caption?` |
 
 `tone` 统一取 `neutral|info|success|warn|error`。
 `form.fields[].kind` 取 `text|textarea|number|select|checkbox|date`。
@@ -166,9 +167,9 @@ Paseo 用 88 个组件、OpenTiny 用一整套 TinyVue 白名单。两者都是"
 ┌──────────────────────── Client (React, web) ─────────────────────┐
 │ client.js  （window.__ModuleLoader__ 工厂）                       │
 │  ├─ slots.inject('conversation.chat.markdown.fence')             │
-│  │    └─ register({ name, id:'genui-gallery/card', key:'gui' })  │
-│  │         → <GuiCard code streaming inputActions useInput       │
-│  │                     sessionId />   ← 解析 + 校验 + 渲染 + 动作 │
+│  │    └─ register({ name, id:'genui-gallery/card' })             │
+│  │         → <FenceLayer> → gui 流式卡片 / 合法 JSON 自动渲染    │
+│  │                         → 其他代码块原样 children             │
 │  ├─ slots.inject('tool.call.toolview')                            │
 │  │    └─ register({ key:'render_ui' }) → <RenderUiRow />          │
 │  └─ renderers/  chart(SVG) table form buttons stats kv list      │
@@ -190,18 +191,18 @@ Paseo 用 88 个组件、OpenTiny 用一整套 TinyVue 白名单。两者都是"
 
 ### 4.2 渲染器要点
 
-- **图表**:`viewBox` + 手算比例尺,不依赖 DOM 测量,流式渲染时不会抖动。折线用 `<path d>`(Catmull-Rom 平滑,由 `smooth` 控制,默认 `true`),面积用同路径 + 基线闭合,柱用 `<rect>`,散点用 `<circle>`。轴刻度用 `nice numbers` 算法取 4–6 个刻度。`yMin/yMax` 缺省时留 8% 余量。所有颜色取 `currentColor` 或 `--dsw-alias-state-*`,自动跟随深浅色主题。
+- **图表**:`viewBox` + 手算比例尺,容器宽度通过 `ResizeObserver` 同步,窗口变化时重算,流式内容更新不触发重新测量。图表高度限制在 180–220px,横轴标签按可用宽度抽稀。折线用 `<path d>`(Catmull-Rom 平滑,由 `smooth` 控制,默认 `true`),面积用同路径 + 基线闭合,柱用 `<rect>`,散点用 `<circle>`。轴刻度用 `nice numbers` 算法取 4–6 个刻度。`yMin/yMax` 缺省时留 8% 余量。所有颜色取 `currentColor` 或 `--dsw-alias-state-*`,自动跟随深浅色主题。
 - **表格**:`sortable` 是**本地排序**(点击列头,`useState` 存 `{key, dir}`),不重算模型。数字列自动右对齐 + `tabular-nums`。
 - **表单**:受控 `useState`;提交时按 `submitPrompt` 模板 + `key: value` 逐行拼 Markdown,直接调用当前会话的 `inputActions`。
 - **流式**:`streaming === true` 时使用 §3.2 的 `parseCardStream` 增量解析并保留 `lastGood`。尚无有效块时渲染淡色“正在生成卡片…”骨架及已完整解析的 `title`;已有有效前缀时在原位更新,不用骨架替换。结束后再走一次完整校验:合法提交最终卡,非法则整体切换到 §6.3 错误态并保留源码查看。
 
 ### 4.3 可访问性与渲染隔离
 
-- **纯文本边界**:`text`、`callout`、标签、prompt、代码块一律作为纯文本渲染;禁止 `dangerouslySetInnerHTML`,也不解析模型提供的 HTML/Markdown。需要强调时使用 DSL 已有字段,不给脚本或样式留入口。
+- **纯文本与 SVG 净化边界**:`text`、`callout`、标签、prompt、代码块一律作为纯文本渲染;禁止 `dangerouslySetInnerHTML`,也不解析模型提供的 HTML/Markdown。`mermaid` 块与 ` ```mermaid ` 围栏使用 `securityLevel: 'strict'` + `htmlLabels: false` + 锁定 `secure` 指令键(阻止 `themeCSS` 等指令注入)并先剥离 `%%{...}%%` 指令,返回 SVG 后再经 `DOMParser` 剥离脚本/SMIL/事件属性/外链与 CSS `url()`/`@import`/`image-set`,最后通过 `replaceChildren(importNode(...))` 挂载。
 - **语义与键盘**:动作使用原生 `<button type="button">`,表单使用 `<form>`、`<label>`、`<fieldset>/<legend>`;排序按钮支持 Enter/Space,并设置 `aria-sort`。所有交互必须有可见 `:focus-visible` 样式,禁用原因在卡片内可见,不只放在 `title`。
-- **图表替代文本**:每张图用 `<figure>/<figcaption>` 包裹,SVG 设置 `role="img"` 和摘要 `aria-label`,并提供屏幕阅读器可读的数据表;状态不能只靠颜色区分。
+- **图表替代文本**:每张图用 `<figure>/<figcaption>` 包裹,SVG 设置 `role="img"` 和摘要 `aria-label`,统计图另提供屏幕阅读器可读的数据表,Mermaid 图示提供可展开源码与缩放控件;状态不能只靠颜色区分。
 - **进度与反馈**:进度条优先使用带标签的 `<progress>`;warning/动作反馈使用 `role="status"` 或 `aria-live="polite"`,最终错误使用 `role="alert"`。
-- **故障隔离**:每张 fence 卡和每个 `render_ui` toolview 独立包 React error boundary(类组件)。单个 renderer 崩溃只切换到该卡的 §6.3 错误态,不拖垮整条助手消息;错误态仍可查看原始源码。
+- **故障隔离**:每张 fence 卡、每张独立/内嵌 Mermaid 图示和每个 `render_ui` toolview 独立包 React error boundary(类组件)。单个 renderer 崩溃只切换到局部错误态,不拖垮整条助手消息;错误态仍可查看原始源码。
 
 ---
 
@@ -232,7 +233,7 @@ Paseo 用 88 个组件、OpenTiny 用一整套 TinyVue 白名单。两者都是"
 
 同一张卡片在会话回放时会重新渲染。为了让本地状态(排序、表单草稿)不丢,状态 key 必须以 `sessionId` 为第一段,第二段使用 `card.id`。`code` hash 在流式期间会变化,不能作为状态卡 key;缺少稳定 `card.id` 时,状态卡退化为组件挂载期 `useState`,并给出 warning,不写入模块级 Map。
 
-状态保存在模块级 `Map`,用 `useSyncExternalStore` 订阅;全局最多 1000 条、每会话最多 100 条,超出时按 LRU 淘汰,session 释放时清理对应条目。刻意**不**写 `localStorage`:一个会话的临时交互不该跨会话泄漏。
+状态保存在模块级 `Map`,用 `useSyncExternalStore` 订阅(`getSnapshot` 保持纯读取,写操作维护按写序淘汰);全局最多 1000 条、每会话最多 100 条,并在宿主浏览器 `connection/reset` 事件或插件卸载时清理(宿主 `session/disposed` 仅在 Node 侧派发,用于清理服务端 repair ledger)。刻意**不**写 `localStorage`:一个会话的临时交互不该跨会话泄漏。
 
 ### 5.4 回填文本的写法(重要)
 
@@ -355,8 +356,8 @@ defineTool({
 |---|---|---|
 | `off` | 不注册 section,同时不注册 `render_ui` 工具;围栏渲染器仍保留 | 0 |
 | `mini` | 一段说明 + 一个最小示例 + 6 条规则 | ~40 行 |
-| `standard` | mini + 13 块字段表 + 交互说明 | ~90 行 |
-| `plus` | standard + 6 个完整 gallery 示例 + 全部 id 列表 | ~240 行 |
+| `standard` | mini + 14 块字段表 + 交互说明 | ~95 行 |
+| `plus` | standard + 7 个完整 gallery 示例 + 全部 id 列表 | ~270 行 |
 
 设计取舍:
 
@@ -396,7 +397,7 @@ export const Config = Schema.object({
 |---|---|
 | `GET /dsh-genui-gallery/gallery.json` | 全部 gallery 卡片(前端"插入示例"面板 / 自检) |
 | `GET /dsh-genui-gallery/spec.json` | 块目录 + 校验规则的机器可读投影(给外部工具/测试) |
-| `GET /dsh-genui-gallery/health` | `{ version, promptMode, blocks: 13, gallery: 6, maxBlocks, maxCardBytes }` |
+| `GET /dsh-genui-gallery/health` | `{ version, promptMode, blocks: 14, gallery: 7, maxBlocks, maxCardBytes }` |
 
 **不做**文件读取、不做网络抓取。paseo 的 `Load(path)` / `Image(path)` / Photon 地理编码 / OSM 瓦片 / 图片代理是它最重的一块攻击面;本设计把"卡片里要图"降级为 `code`/`text` 之外的**不做**,理由:DSH 已有 `read` 工具与附件管线,卡片不该成为第二条文件通道。
 
@@ -406,9 +407,9 @@ export const Config = Schema.object({
 
 | 维度 | dsh-genui 0.3.4 | 本设计 |
 |---|---|---|
-| 运行时 | Vue 3 + OpenTiny,6.8 MB 额外脚本 | 0 额外依赖,复用宿主 `react` |
+| 运行时 | Vue 3 + OpenTiny,6.8 MB 额外脚本 | 主包复用宿主 `react`(~115 KB);Mermaid 拆为按需懒加载 chunk `client.mermaid.js` |
 | 挂载点 | 劫持 `conversation.chat.node`(assistant-step)+ reasoning-body hack | 官方 `conversation.chat.markdown.fence` 一层 |
-| 组件模型 | 88+ 组件的 schemaJson 白名单 | 13 个封闭块 |
+| 组件模型 | 88+ 组件的 schemaJson 白名单 | 14 个封闭块 + 独立 ` ```mermaid ` 围栏 |
 | 校验 | 无 | 服务端 + 客户端共用 schema 与语义校验 |
 | 错误 | 静默 / 空白卡 | 精确到点位的错误态 + `render_ui` 同轮自修 + turn-end 兜底 |
 | 交互 | 自定义元素 + `continueChat` customAction | fence 直连 `inputActions.insertText/submit`,走官方提交生命周期 |
@@ -430,17 +431,19 @@ dsh-genui-gallery/
 │   ├── dsl.js              # 消费 schema + 语义校验 + 解析 + gallery + promptText
 │   └── repair.js           # 闭合围栏扫描、修复计划与一次性 ledger
 ├── client.source.js       # 客户端源:2 个插槽注册、状态、错误边界与动作
-├── client.js               # 生成的 __ModuleLoader__ 工厂
+├── client.js               # 生成的 __ModuleLoader__ 主入口工厂
+├── client.mermaid.js       # 生成的懒加载 Mermaid chunk(gitignored,npm prepare/build 生成)
 ├── styles.css              # 设计令牌与响应式样式(构建时内联)
 ├── renderers/
 │   ├── index.js            # block type → 组件 的静态映射
 │   ├── chart.js            # 内联 SVG:line/area/bar/scatter + 刻度
+│   ├── mermaid.js          # 懒加载 Mermaid 渲染、严格净化与缩放
 │   ├── table.js            # 本地排序
 │   ├── form.js             # 受控字段 + 拼装
 │   └── primitives.js       # stats/kv/list/callout/progress/timeline/code/text/divider
-├── gallery/*.json          # 6 张示例卡(同时是 plus 档 prompt 的来源)
+├── gallery/*.json          # 7 张示例卡(同时是 plus 档 prompt 的来源)
 ├── scripts/
-│   ├── build.mjs           # 拼 client.js:内联 schema + dsl.js + renderers/*
+│   ├── build.mjs           # 拼 client.js 与 client.mermaid.js:内联 schema + dsl.js + renderers/*
 │   ├── check.mjs           # DSL/gallery/streaming/repair 自检
 │   └── check-host.mjs      # Config、宿主注册、tool 结果与修复接线自检
 ├── README.md
@@ -449,14 +452,15 @@ dsh-genui-gallery/
 
 ### 11.1 构建策略
 
-不引入打包器。`scripts/build.mjs` 做四件事:
+不引入打包器。`scripts/build.mjs` 做五件事:
 
-1. 读 `dsl.schema.json`、6 张 gallery 与 `lib/dsl.js`,把 JSON 作为构建期常量内联,并剥掉 `lib/dsl.js` 的 `export` 关键字后包进 IIFE 得到 `DSL` 命名空间;
+1. 读 `dsl.schema.json`、7 张 gallery 与 `lib/dsl.js`,把 JSON 作为构建期常量内联,并剥掉 `lib/dsl.js` 的 `export` 关键字后包进 IIFE 得到 `DSL` 命名空间;
 2. 按固定顺序拼接 `renderers/*.js`(它们只依赖 `react` 与 `DSL`);
-3. 把 `styles.css` 作为字符串内联,由客户端一次性注入带固定 id 的 `<style>`;
-4. 输出 `window.__ModuleLoader__.load({ id: '@local/dsh-genui-gallery', factory: (require) => { … return exports } })`;factory 直接返回 exports 对象,不假设存在局部 `module`,并在 Node `vm` 中做模块形状冒烟检查。
+3. 把 `styles.css` 作为字符串内联,由客户端在 `ctx.effect()` 中注入带固定 id 的 `<style>` 并在卸载时移除;
+4. 把 `node_modules/mermaid/dist/mermaid.min.js` 包成独立 `client.mermaid.js` chunk(`chunk: 'client.mermaid.js'`,隔离全局污染、禁用 `startOnLoad`)先写盘,再输出 `client.js`(确保主入口 revision 晚于 chunk);
+5. 在 Node `vm` 中对 `client.js` 与 `client.mermaid.js` 双方做注册与工厂导出冒烟检查。`package.json` 的 `prepare` 钩子自动执行构建。
 
-理由:`client.js` 是**产物**,必须是这条固定形状;用 bundler 反而要额外配置外部化(`react`、`react/jsx-runtime`)和 CJS 包装。手写生成器可读、可 diff、无额外依赖。
+理由:`client.js` 与 `client.mermaid.js` 是**产物**,必须是这条固定形状;用 bundler 反而要额外配置外部化(`react`、`react/jsx-runtime`)和 CJS 包装。手写生成器可读、可 diff、可控。
 
 ### 11.2 自检与验收
 
@@ -464,17 +468,17 @@ dsh-genui-gallery/
 
 `npm run check` 在 node 里跑,不依赖浏览器:
 
-- `dsl.schema.json` 自身是合法 JSON Schema;6 张 gallery 卡全部通过 schema 与 `validateCard().ok`;
-- 13 个块各至少一个正例和一个负例(缺必填、类型错、枚举越界、重复 key);
+- `dsl.schema.json` 自身是合法 JSON Schema;7 张 gallery 卡全部通过 schema 与 `validateCard().ok`;
+- 14 个块各至少一个正例和一个负例(缺必填、类型错、枚举越界、重复 key、纯空白 `mermaid.code`);
 - `maxBlocks`、`maxCardBytes`、非有限 number、`progress.value > max`、`select` 缺 `options` 的边界用例;
 - `parseCard` 的容错分支:裸数组、单块、尾随逗号、二次围栏;
-- `parseCardStream` 的截断用例:字段/块/字符串/数字边界、有界合成闭合、非法已完成块、`lastGood` 保留、结束后合法提交与非法转错误态;
+- `parseCardStream` 的截断用例:字段/块/字符串/数字边界、有界合成闭合、非法已完成块(含单块精确路径)、`lastGood` 保留、结束后合法提交与非法转错误态;
 - schema、块目录、prompt 字段表、`spec.json` 投影的块数量与字段集合一致;
-- `promptText` 四档中除 `off` 外都非空且包含 `gui` 围栏示例;`off` 不注册工具;
+- `promptText` 四档中除 `off` 外都非空且包含 `gui` 与 `mermaid` 围栏示例;`off` 不注册工具;
 - root-agent/source 判定与“每个原始用户消息最多修复一次”的纯策略用例;
-- `scripts/check-host.mjs` 验证 Schemastery 默认值/非法值、prompt/tool/三路由/config 注入、`presentationMeta`、health、一次性 followup 与 off 模式。
+- `scripts/check-host.mjs` 验证 Schemastery 默认值/非法值、prompt/tool/三路由/config 注入、`presentationMeta`、health、一次性 followup、off 模式、`FenceLayer` 语言范围限制与 Mermaid 净化/渲染队列。
 
-当前 `npm run check` 共 20 项测试;`npm run verify` 还会重建 `client.js`、执行模块工厂冒烟并检查产物语法。
+当前 `npm run verify` 会执行全部 Node/宿主契约测试、全量源文件语法检查、重建 `client.js` 与 `client.mermaid.js`、执行双工厂冒烟并检查产物语法。
 
 #### 浏览器验收记录(2026-11-27)
 
@@ -539,3 +543,4 @@ dsh-genui-gallery/
 - **D11 流式采用最长有效前缀 + `lastGood`** —— 不用完整 JSON 解析模拟流式,也不猜测半个 token;最终仍以完整校验为准。
 - **D12 模型内容纯文本渲染 + 每卡故障隔离** —— 不引入 HTML/Markdown 执行面;可访问性和 ErrorBoundary 是 renderer 的验收条件,不是后续装饰。
 - **D13 参考实现只借结构,不借运行时** —— 固定上游 commit 与许可证;DSH fence 和 draft 回填是有意偏离,避免把 Paseo 的 timeline/queue 语义误带到宿主。
+- **D14 Mermaid 作为 v1 增量块 + 按需懒加载 chunk** —— 仅向 v1 新增向后兼容的 `mermaid` 块(不破坏任何既有 v1 字段),并同步接管独立 ` ```mermaid ` 围栏;运行时拆为 `client.mermaid.js` 避免拖慢主入口,通过锁定 `secure` 指令键、`htmlLabels: false` 与 `DOMParser` 严格净化维持纯文本与无外部请求的安全边界。

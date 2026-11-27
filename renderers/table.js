@@ -47,7 +47,7 @@ export function TableRenderer({ block, ctx }) {
           return h('th', {
             key: column.key,
             scope: 'col',
-            style: { textAlign: align },
+            className: `dsh-genui-table-align-${align}`,
             'aria-sort': block.sortable ? (active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined,
           }, block.sortable
             ? h('button', { type: 'button', className: 'dsh-genui-sort', onClick: () => toggleSort(column.key), 'aria-label': `按${column.title}${active && sort.dir === 'asc' ? '降序' : '升序'}排序` },
@@ -58,7 +58,7 @@ export function TableRenderer({ block, ctx }) {
         h('tbody', null, visibleRows.map((row, rowIndex) => h('tr', { key: rowIndex }, block.columns.map((column) => {
           const numeric = column.format === 'number' || column.format === 'integer' || column.format === 'percent';
           const align = column.align || (numeric ? 'right' : 'left');
-          return h('td', { key: column.key, style: { textAlign: align }, className: numeric ? 'dsh-genui-numeric' : undefined }, formatCell(row[column.key], column.format));
+          return h('td', { key: column.key, className: `dsh-genui-table-align-${align}${numeric ? ' dsh-genui-numeric' : ''}` }, formatCell(row[column.key], column.format));
         }))))),
     block.rows.length > maxRows ? h('div', { className: 'dsh-genui-table-note' }, `显示 ${visibleRows.length} / ${block.rows.length} 行`) : null));
 }

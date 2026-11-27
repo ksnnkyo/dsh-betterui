@@ -1,4 +1,5 @@
 node_modules/
+client.mermaid.js
 *.tgz
 .DS_Store
 npm-debug.log*
