@@ -1,79 +1,124 @@
-# dsh-genui-gallery
+# dsh-betterui (`@local/dsh-genui-gallery`)
 
-适配 DeepSeek Harness `0.2.2-rc.5` 的生成式 UI 插件。模型输出封闭的 14 块 DSL，宿主在渲染前校验；卡片支持流式更新、统计图表、Mermaid 流程图/架构图、表格排序、表单和按钮回填，并提供 `render_ui` 同轮自修与 turn-end 一次性修复。
+适配 **DeepSeek Harness `0.2.2-rc.5`** 的生成式 UI 与图示渲染插件。
 
-## 能力
+模型通过封闭的 **14 块 DSL** 输出交互卡片，或直接输出标准 ` ```mermaid ` 围栏渲染流程图、架构图、时序图等图示；服务端与客户端共用同一份 JSON Schema 校验契约，支持流式渐进渲染、本地表格排序、表单参数回填、`render_ui` 同轮自修与 turn-end 一次性修复。
 
-- 只使用官方 `conversation.chat.markdown.fence` 和 `tool.call.toolview` 扩展点，不替换助手节点。
-- `dsl.schema.json` 是字段契约唯一来源，validator、prompt、spec 与 gallery 同源。
-- 客户端复用宿主 React；Mermaid 运行时拆分为独立懒加载 chunk（`client.mermaid.js`），仅在首次渲染流程图/架构图时通过宿主 `require.async` 按需加载。
-- 支持独立 ` ```mermaid ` 围栏与 `gui` 卡片内的 `mermaid` 块，支持缩放、源码查看/复制、深浅色主题联动，以及严格的 SVG 净化。
-- 模型文本始终作为纯文本渲染；每张卡和每张图示均有独立错误边界。
-- 草稿动作使用 `captureInsertion()` + `insertText()`；`send` 只在空草稿、空附件且输入框处于 `plain` 时提交。
+---
 
-## 本地安装
+## 核心特性
 
-需要 Node.js 24 和已安装的 DSH CLI。以下命令会链接当前 checkout 到名为 `genui` 的 profile，不会修改 `/Applications/DeepSeek Harness.app`。
+- **原生官方扩展点，不劫持助手节点**：仅注册 `conversation.chat.markdown.fence`（无 `key` HOC 层）和 `tool.call.toolview`（`key: 'render_ui'`），不替换 `conversation.chat.node`，完整保留宿主 Markdown、工具卡、流式与推理视图。
+- **主包轻量 + Mermaid 按需懒加载**：客户端复用宿主 React，不引入外部 UI 组件库；主入口 `client.js` 仅约 115 KB，Mermaid 运行时拆分为同级 chunk `client.mermaid.js`，仅在首次遇到流程图/架构图时通过宿主 `require.async("./client.mermaid.js")` 按需离线加载（兼容 Web 与 Electron Desktop）。
+- **全量 Mermaid 图示渲染**：同时支持独立 ` ```mermaid ` 围栏与 `gui` 卡片内嵌 `mermaid` 块，覆盖 `flowchart`、`architecture-beta`、`sequenceDiagram`、`stateDiagram-v2`、`erDiagram`、`classDiagram` 等；提供缩放（50%–250%）、源码查看/复制、语法错误兜底与深浅色主题自动联动。
+- **单一契约真相**：[dsl.schema.json](./dsl.schema.json) 是唯一字段契约来源，校验器、系统提示词字段表、`spec.json` 与 7 张 gallery 示例卡完全同源。
+- **可控交互闭环**：表格排序与表单编辑纯本地执行不消耗模型调用；草稿回填使用 `captureInsertion()` + `insertText()` 追加而不覆盖已有输入；`send` 模式仅在空草稿、空附件且处于 `plain` 阶段才直接提交，否则自动降级为草稿。
+- **严格安全边界**：模型文本一律纯文本渲染，禁止 `dangerouslySetInnerHTML`；Mermaid 渲染前后多层净化，无外部网络请求、无文件读取或图片代理；每张卡片和每张图示均有独立错误边界。
 
-1. 安装依赖并验证构建：
+---
 
-   ```sh
-   npm ci
-   npm run verify
-   ```
+## 支持的能力与块目录
 
-2. 把插件安装到 profile：
+除独立 ` ```mermaid ` 围栏外，` ```gui ` 卡片 DSL 支持以下 **14 种封闭块**：
 
-   ```sh
-   dsh plugin --profile genui add "$PWD"
-   ```
+| 类型 | 用途 | 关键字段 |
+|---|---|---|
+| `text` | 正文段落，支持语义色调与加粗 | `text` / `tone?` / `strong?` |
+| `callout` | 结论、提示、警告或错误框 | `title?` / `text` / `tone?` |
+| `stats` | 2–4 个核心指标卡片 + 变化量 | `items[{label, value, delta?, hint?}]` |
+| `kv` | 1–4 列紧凑键值定义列表 | `items[{k, v}]` / `columns?` |
+| `list` | 有序/无序列表，支持副文本提示 | `items[string \| {text, hint?}]` / `ordered?` |
+| `chart` | 折线 / 面积 / 柱状（支持堆叠）/ 散点内联 SVG 图表 | `variant` / `series[{name, points:[{x,y}]}]` / `stacked?` / `smooth?` / `yMin?` / `yMax?` / `legend?` |
+| `mermaid` | 卡片内嵌 Mermaid 流程图 / 架构图 / 时序图等 | `code` / `caption?` |
+| `table` | 本地排序数据表，数字列自动右对齐 + 等宽数字 | `columns[{key, title, align?, format?}]` / `rows[]` / `sortable?` / `caption?` / `maxRows?` |
+| `form` | 6 种受控字段表单，提交拼装为结构化消息 | `fields[{key, label, kind, options?, value?}]` / `submitLabel?` / `submitPrompt` / `mode?` |
+| `buttons` | 单行 / 自动换行 / 纵排决策按钮组 | `items[{label, prompt, tone?, hint?}]` / `mode?` / `layout?` |
+| `progress` | 完成度 / 配额进度条 | `items[{label, value, max?, tone?}]` / `showValue?` |
+| `timeline` | 竖向里程碑 / 事件时间线 | `items[{label, at?, text?, tone?}]` |
+| `divider` | 带可选标题的分隔线 | `label?` |
+| `code` | 等宽纯文本代码 / 配置展示 | `language?` / `text` / `caption?` |
 
-3. 启动该 profile：
+- `tone` 枚举：`neutral | info | success | warn | error`
+- `form.fields[].kind` 枚举：`text | textarea | number | select | checkbox | date`
+- `mode` 枚举：`draft`（默认）`| send`；`buttons.layout` 枚举：`row`（默认）`| wrap | stack`
 
-   ```sh
-   dsh --profile genui
-   ```
+---
 
-启动前可用 `dsh --profile genui --dump-config` 确认存在 `genui-gallery` 配置层。Desktop 使用由该 CLI 创建的 profile。
+## 安装指南
 
-卸载：
+环境要求：**Node.js 24+** 与已安装的 **DeepSeek Harness (`0.2.2-rc.5`) CLI**。安装仅作用于指定 profile，不会修改 `/Applications/DeepSeek Harness.app`。
+
+### 方式一：从源码克隆安装（推荐）
 
 ```sh
+git clone https://github.com/ksnnkyo/dsh-betterui.git
+cd dsh-betterui
+
+# 1. 安装依赖（prepare 钩子会自动构建 client.js 与 client.mermaid.js）
+npm ci
+
+# 2. 运行完整测试、构建与冒烟校验
+npm run verify
+
+# 3. 链接插件到指定 profile（例如 genui）
+dsh plugin --profile genui add "$PWD"
+
+# 4. 启动该 profile
+dsh --profile genui
+```
+
+### 方式二：从 GitHub Release 安装包安装
+
+从 [Releases](https://github.com/ksnnkyo/dsh-betterui/releases) 下载对应版本的 `.tgz` 安装包（已预构建 `client.js` 与 `client.mermaid.js`），直接添加：
+
+```sh
+dsh plugin --profile genui add ./local-dsh-genui-gallery-0.1.0.tgz
+dsh --profile genui
+```
+
+### 验证与卸载
+
+```sh
+# 确认配置层已挂载 genui-gallery
+dsh --profile genui --dump-config
+
+# 卸载插件
 dsh plugin --profile genui remove @local/dsh-genui-gallery
 ```
 
-## 配置
+启动后可访问宿主同源的 `GET /dsh-genui-gallery/health`，确认返回 `"blocks": 14, "gallery": 7`。
 
-默认值：
+---
 
-| 字段 | 默认值 | 说明 |
-|---|---|---|
-| `sectionOrder` | `82` | 系统提示词 section 顺序 |
-| `sectionName` | `genui:gallery` | section 名称 |
-| `promptMode` | `standard` | `off` / `mini` / `standard` / `plus` |
-| `repair` | `once` | `off` / `once`，控制 turn-end 修复 |
-| `galleryRoute` | `true` | 是否注册三个只读 HTTP 路由 |
-| `maxBlocks` | `24` | 运行时块数上限，可收紧到 1–24 |
-| `maxCardBytes` | `262144` | 规范化卡片 UTF-8 字节上限，范围 1024–1048576 |
+## 使用说明
 
-在 `<DSH_HOME>/profiles/genui/cordis.patch.yml` 覆盖插件行。Patch 会替换整行配置，未写字段仍由 schema 补默认值：
+### 自然语言直接触发
 
-```yaml
-- id: genui-gallery
-  name: '@local/dsh-genui-gallery'
-  config:
-    promptMode: standard
-    repair: once
-    galleryRoute: true
-    maxBlocks: 24
-    maxCardBytes: 262144
+启用插件后，系统提示词会自动告知模型何时使用图示与交互卡片，**平时提问无需提及 `gui`、`mermaid`、`chart` 等技术词汇**。例如：
+
+- 「帮我画一下用户下单到支付回调的业务流程图，包含风控拦截和超时回滚分支」→ 自动输出 ` ```mermaid ` 流程图并渲染为 SVG。
+- 「画一张微服务网关、鉴权、缓存和主从数据库的系统架构图」→ 自动渲染架构图。
+- 「把这 5 天的 QPS 和 P99 延迟画成趋势图，并做一张可按延迟排序的对比表」→ 自动渲染带 `chart` + `table` 的 ` ```gui ` 卡片。
+- 「给我做一份上线参数单，填完灰度比例和回滚开关后生成发布脚本」→ 自动渲染带 `form` 的交互卡片。
+- 普通问答（如概念解释）默认保持纯文本散文，不会被强行套卡片。
+
+### 独立 Mermaid 围栏
+
+模型可直接输出标准 ` ```mermaid ` 代码块。流式输出期间保持源码显示不闪烁，结束后自动渲染为可缩放 SVG；语法出错时局部降级为错误卡片并展开原始源码：
+
+````markdown
+```mermaid
+flowchart LR
+  Client[客户端] --> Gateway[API 网关]
+  Gateway --> Auth{鉴权}
+  Auth -- 失败 --> Reject[401 拒绝]
+  Auth -- 通过 --> Service[业务服务]
 ```
+````
 
-`promptMode: 'off'` 同时关闭系统提示和 `render_ui` 注册，但围栏渲染器仍保留。
+### `gui` 交互卡片与双通道校验
 
-## 使用
-
-默认提示模型在适合结构化展示时输出 `gui` 围栏；这也是流式卡片和错误态的首选格式。如果模型误用了 `json` 或无语言代码块，只要内容是完整且合法的 v1 卡片，也会自动渲染；普通 JSON 仍保持代码块：
+默认引导模型输出 ` ```gui ` 围栏（支持流式渐进更新）；如果模型误用 `json` 或无语言代码块且内容为完整合法的 v1 卡片，也会自动渲染，普通 JSON 及 `text`/`markdown`/`javascript` 等其他语言代码块原样保留：
 
 ````gui
 {
@@ -103,42 +148,116 @@ dsh plugin --profile genui remove @local/dsh-genui-gallery
 }
 ````
 
-需要确认时，模型也可调用 `render_ui`，参数为 `card` 对象和一句话 `summary`。工具返回 `{ ok, blockCount, errors, warnings }`；非法卡不会渲染，错误会在同一轮返回给模型。
+- **`render_ui` 工具（同轮自修）**：模型需要确保卡片无误时可调用 `render_ui({ card, summary })`，服务端先校验并返回 `{ ok, blockCount, errors, warnings }`；非法卡不渲染，模型可在同一轮定向修复。
+- **turn-end 修复（兜底）**：当 `repair: 'once'` 且模型直接输出非法 ` ```gui ` 围栏时，回合结束自动追加一次带精确路径报错的修复追问（每个原始用户消息最多一次，不原地替换原消息）。
+- **动作语义**：
+  - `mode: 'draft'`（默认）：通过 `captureInsertion()` + `insertText()` 追加到输入框，不覆盖已有草稿。
+  - `mode: 'send'`：仅在空草稿、空附件、`plain` 阶段立即提交，否则自动降级为草稿并给出卡片内提示。
+  - 非 `plain` 阶段自动禁用动作，并在卡片内明示原因。
 
-直接输出非法 `gui` 围栏时，默认的 turn-end 修复会追加一个独立后续轮次。原始错误卡保留在对话中，修正卡出现在后续消息；修复不会原地替换原消息。
+---
 
-动作语义：
+## 配置项
 
-- `mode: 'draft'`：追加到当前输入框，不覆盖已有草稿。
-- `mode: 'send'`：仅在空草稿、空附件、`plain` 阶段立即提交；否则自动降级为草稿并提示。
-- 非 `plain` 阶段禁用动作，禁用原因在卡片内可见。
+| 字段 | 默认值 | 说明 |
+|---|---|---|
+| `sectionOrder` | `82` | 系统提示词 section 排序权重 |
+| `sectionName` | `genui:gallery` | 系统提示词 section 名称 |
+| `promptMode` | `standard` | 提示词档位：`off` / `mini` / `standard` / `plus` |
+| `repair` | `once` | turn-end 自动修复：`off` / `once` |
+| `galleryRoute` | `true` | 是否注册三个只读 HTTP 路由 |
+| `maxBlocks` | `24` | 单卡块数上限（可收紧至 `1..24`） |
+| `maxCardBytes` | `262144` | 规范化卡片 UTF-8 字节上限（`1024..1048576`） |
+
+`promptMode` 档位对比：
+
+| 档位 | 内容 | 适用场景 |
+|---|---|---|
+| `off` | 不注入提示词、不注册 `render_ui`，保留围栏渲染器 | 只想渲染既有 `gui` / `mermaid` 围栏 |
+| `mini` | 精简说明 + 最小示例 + 6 条规则 | 长上下文 / 小模型 |
+| `standard` | `mini` + 14 块字段表 + 交互说明（**默认**） | 日常主力使用 |
+| `plus` | `standard` + 7 张完整 gallery 示例卡 | 需要最高格式遵循率 |
+
+在 `<DSH_HOME>/profiles/genui/cordis.patch.yml` 中覆盖配置（未写字段由 Schema 自动补默认值）：
+
+```yaml
+- id: genui-gallery
+  name: '@local/dsh-genui-gallery'
+  config:
+    promptMode: standard
+    repair: once
+    galleryRoute: true
+    maxBlocks: 24
+    maxCardBytes: 262144
+```
+
+---
 
 ## HTTP 路由
 
-宿主 origin 下提供：
+在宿主 origin 下提供三个只读端点：
 
-- `GET /dsh-genui-gallery/gallery.json`：7 张 gallery 卡。
-- `GET /dsh-genui-gallery/spec.json`：块目录、字段与当前限制。
-- `GET /dsh-genui-gallery/health`：版本、prompt 模式、块数、gallery 数和限制。
+| 路径 | 返回内容 |
+|---|---|
+| `GET /dsh-genui-gallery/gallery.json` | 7 张内置 gallery 示例卡（含统计图、决策、进度、表单、参考配置与架构/流程图） |
+| `GET /dsh-genui-gallery/spec.json` | 14 块机器可读目录、字段类型与当前运行时限制 |
+| `GET /dsh-genui-gallery/health` | 版本、提示词档位、块数（14）、gallery 数（7）与限制 |
 
-## 开发
-
-```sh
-npm run check   # Node / 宿主契约与全量源文件语法检查
-npm run build   # 从 client.source.js 生成 client.js 与懒加载 chunk client.mermaid.js（npm install/ci 通过 prepare 自动执行）
-npm run verify  # 测试 + 构建 + 双模块工厂冒烟 + 产物语法检查
-```
-
-`client.js` 和 `client.mermaid.js` 是构建产物，不要直接编辑。客户端源是 `client.source.js`，渲染器在 `renderers/`，样式在 `styles.css`，宿主接线在 `lib/index.js`，纯修复策略在 `lib/repair.js`。
-
-本地浏览器验收已覆盖既有 gallery 渲染、深浅色、流式、toolview 三种结果状态、表格排序、表单回填、send 降级、会话隔离和纯文本安全；Mermaid 渲染、安全净化与 `client.mermaid.js` 工厂导出已通过 Node 契约与 `vm` 沙箱测试，真实 DSH profile 桌面端到端渲染验收需在宿主内执行。
+---
 
 ## 安全边界
 
-- 禁止模型提供 HTML、脚本、样式或外部 URL 渲染入口；`text`、`callout`、`code` 和标签均为纯文本；Mermaid 使用 `securityLevel: 'strict'`、`htmlLabels: false`、锁定 `secure` 指令键并预先剥离 `%%{...}%%` 指令，挂载前再通过 `DOMParser` 剥离脚本/SMIL/事件属性、外部 `url()`、`@import`、`image-set()` 与非锚点链接。
-- 不提供文件读取、网络抓取或图片代理。
-- 所有宿主注册与样式注入均通过 `ctx.effect()` 清理；卡片交互状态按会话隔离并受 LRU 上限约束，在宿主浏览器 `connection/reset` 或插件卸载时清理（服务端 `session/disposed` 清理修复账本）。
+- **纯文本渲染**：`text`、`callout`、`code` 和所有标签均走 React 文本节点，禁止 `dangerouslySetInnerHTML`。
+- **Mermaid 多层防注入**：
+  1. 渲染前剥离 `%%{...}%%` 指令，初始化锁定 `securityLevel: 'strict'`、`htmlLabels: false`、`maxTextSize: 20000` 及 `secure` 指令键列表（阻止 `themeCSS` 等注入）；
+  2. 渲染后经 `DOMParser` 递归剥离 `<script>`/`<iframe>`/SMIL（`<set>`/`<animate>` 等）标签、`on*` 事件属性、`@import`、`image-set()`、CSS 转义绕过、外部 `url()` 与非 `#` 锚点链接，再通过 `replaceChildren(importNode(...))` 安全挂载；
+  3. 独立 ` ```mermaid ` 围栏同样受 20,000 字符上限保护。
+- **零外部 IO 入口**：不提供文件读取、网络抓取或图片代理。
+- **隔离与清理**：所有宿主槽位、事件监听与 `<style>` 注入均纳入 `ctx.effect()` 清理；卡片交互状态按 `sessionId` 隔离并受 LRU 上限保护，在浏览器 `connection/reset` 或插件卸载时清理（服务端 `session/disposed` 清理修复账本）。
 
-## 与 dsh-genui 的关系
+---
 
-两者可以使用不同的围栏 key 技术共存，但同时启用会重复注入两套 DSL 提示，容易让模型困惑。建议按用途二选一；本插件强调封闭契约、校验、修复和零额外 UI 运行时。
+## 项目结构与开发
+
+```text
+dsh-betterui/
+├── dsl.schema.json         # JSON Schema 2020-12 唯一字段契约（14 块）
+├── cordis.patch.yml        # DSH bundle 插件补丁
+├── lib/
+│   ├── index.js            # 宿主接线：prompt / render_ui / 路由 / Config / repair
+│   ├── dsl.js              # Schema 消费、语义校验、流式解析、gallery 与 prompt 生成
+│   └── repair.js           # 闭合围栏扫描、修复计划与一次性 ledger
+├── client.source.js        # 客户端源：双插槽注册、错误边界、交互动作与主题联动
+├── client.js               # 构建产物：__ModuleLoader__ 主入口（~115 KB）
+├── client.mermaid.js       # 构建产物：按需懒加载 Mermaid chunk（gitignored，npm prepare/build 生成）
+├── styles.css              # 设计令牌与响应式样式
+├── renderers/
+│   ├── index.js            # 14 块静态映射
+│   ├── primitives.js       # text/callout/stats/kv/list/progress/timeline/divider/code
+│   ├── chart.js            # 内联 SVG 统计图（line/area/bar/scatter）
+│   ├── mermaid.js          # 懒加载 Mermaid 渲染、严格净化与缩放
+│   ├── table.js            # 本地排序数据表
+│   └── form.js             # 受控表单与按钮交互
+├── gallery/*.json          # 7 张内置示例卡
+├── scripts/
+│   ├── build.mjs           # 零打包器构建脚本 + 双工厂 vm 冒烟验证
+│   ├── check.mjs           # DSL / gallery / 流式 / 修复单测
+│   └── check-host.mjs      # 宿主契约、围栏隔离与 Mermaid 安全净化单测
+└── DESIGN.md               # 完整架构设计与决策记录
+```
+
+开发命令：
+
+```sh
+npm run check   # 运行 28 项 Node / 宿主契约测试与全量源文件语法检查
+npm run build   # 构建 client.js 与懒加载 chunk client.mermaid.js（npm install/ci 自动执行）
+npm run verify  # 完整测试 + 构建 + 双模块工厂 vm 冒烟 + 产物语法检查
+```
+
+> `client.js` 与 `client.mermaid.js` 均为构建产物，请勿直接手工编辑。更详尽的架构动机、平台契约核实记录与决策日志请参阅 [DESIGN.md](./DESIGN.md)。
+
+---
+
+## 与 `dsh-genui` 的关系
+
+两者在围栏层可以技术共存，但同时启用会向系统提示词注入两套 DSL 说明，容易造成模型混淆，建议按需二选一。本插件强调封闭可校验契约、同轮/回合末自修、原生插槽无侵入接入以及主包轻量 + Mermaid 懒加载架构。
