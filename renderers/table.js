@@ -40,25 +40,35 @@ export function TableRenderer({ block, ctx }) {
     block.caption ? h('figcaption', null, block.caption) : null,
     h('div', { className: 'dsh-genui-table-wrap' },
       h('table', { className: 'dsh-genui-table' },
-        h('thead', null, h('tr', null, block.columns.map((column) => {
-          const numeric = column.format === 'number' || column.format === 'integer' || column.format === 'percent';
-          const align = column.align || (numeric ? 'right' : 'left');
-          const active = sort?.key === column.key;
-          return h('th', {
-            key: column.key,
-            scope: 'col',
-            className: `dsh-genui-table-align-${align}`,
-            'aria-sort': block.sortable ? (active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined,
-          }, block.sortable
-            ? h('button', { type: 'button', className: 'dsh-genui-sort', onClick: () => toggleSort(column.key), 'aria-label': `按${column.title}${active && sort.dir === 'asc' ? '降序' : '升序'}排序` },
-                column.title,
-                h('span', { className: 'dsh-genui-sort-indicator', 'aria-hidden': true }, active ? (sort.dir === 'asc' ? ' ↑' : ' ↓') : ''))
-            : column.title);
-        }))),
-        h('tbody', null, visibleRows.map((row, rowIndex) => h('tr', { key: rowIndex }, block.columns.map((column) => {
-          const numeric = column.format === 'number' || column.format === 'integer' || column.format === 'percent';
-          const align = column.align || (numeric ? 'right' : 'left');
-          return h('td', { key: column.key, className: `dsh-genui-table-align-${align}${numeric ? ' dsh-genui-numeric' : ''}` }, formatCell(row[column.key], column.format));
-        }))))),
-    block.rows.length > maxRows ? h('div', { className: 'dsh-genui-table-note' }, `显示 ${visibleRows.length} / ${block.rows.length} 行`) : null));
+        h('thead', null, h('tr', null,
+          block.columns.map((column) => {
+            const numeric = column.format === 'number' || column.format === 'integer' || column.format === 'percent';
+            const align = column.align || (numeric ? 'right' : 'left');
+            const active = sort?.key === column.key;
+            return h('th', {
+              key: column.key,
+              scope: 'col',
+              className: `dsh-genui-table-align-${align}`,
+              'aria-sort': block.sortable ? (active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined,
+            }, block.sortable
+              ? h('button', { type: 'button', className: 'dsh-genui-sort', onClick: () => toggleSort(column.key), 'aria-label': `按${column.title}${active && sort.dir === 'asc' ? '降序' : '升序'}排序` },
+                  column.title,
+                  h('span', { className: 'dsh-genui-sort-indicator', 'aria-hidden': true }, active ? (sort.dir === 'asc' ? ' ↑' : ' ↓') : ''))
+              : column.title);
+          }),
+          block.commentable ? h('th', { key: '__comment__', scope: 'col' }, '批注') : null)),
+        h('tbody', null, visibleRows.map((row, rowIndex) => h('tr', { key: rowIndex },
+          block.columns.map((column) => {
+            const numeric = column.format === 'number' || column.format === 'integer' || column.format === 'percent';
+            const align = column.align || (numeric ? 'right' : 'left');
+            return h('td', { key: column.key, className: `dsh-genui-table-align-${align}${numeric ? ' dsh-genui-numeric' : ''}` }, formatCell(row[column.key], column.format));
+          }),
+          block.commentable && typeof CommentInlineTrigger === 'function'
+            ? h('td', { key: '__comment__' }, h(CommentInlineTrigger, {
+              sessionId: ctx?.sessionId,
+              targetLabel: String(row[block.columns[0]?.key] ?? `第 ${rowIndex + 1} 行`),
+              source: 'table',
+            }))
+            : null))))),
+    block.rows.length > maxRows ? h('div', { className: 'dsh-genui-table-note' }, `显示 ${visibleRows.length} / ${block.rows.length} 行`) : null);
 }

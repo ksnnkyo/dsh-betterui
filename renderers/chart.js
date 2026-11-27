@@ -113,15 +113,183 @@ function useChartWidth() {
   return [ref, width];
 }
 
+function renderPolarChart(block, width, height, h) {
+  const first = block.series[0] || { name: '', points: [] };
+  const slices = first.points.map((pt, idx) => ({
+    label: String(pt.x),
+    value: Math.max(0, Number(pt.y) || 0),
+    idx,
+  }));
+  const total = slices.reduce((sum, s) => sum + s.value, 0) || 1;
+  const cx = Math.min(width * 0.36, 170);
+  const cy = height / 2;
+  const radius = Math.min(cx - 18, cy - 16, 86);
+  const inner = block.variant === 'donut' ? radius * 0.54 : 0;
+  let angle = -Math.PI / 2;
+  const paths = slices.map((slice) => {
+    const sweep = (slice.value / total) * Math.PI * 2;
+    const end = angle + Math.min(sweep, Math.PI * 1.999);
+    const largeArc = end - angle > Math.PI ? 1 : 0;
+    const x1 = cx + radius * Math.cos(angle);
+    const y1 = cy + radius * Math.sin(angle);
+    const x2 = cx + radius * Math.cos(end);
+    const y2 = cy + radius * Math.sin(end);
+    let d;
+    if (inner > 0) {
+      const ix1 = cx + inner * Math.cos(end);
+      const iy1 = cy + inner * Math.sin(end);
+      const ix2 = cx + inner * Math.cos(angle);
+      const iy2 = cy + inner * Math.sin(angle);
+      d = `M ${x1} ${y1} A ${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2} L ${ix1} ${iy1} A ${inner} ${inner} 0 ${largeArc} 0 ${ix2} ${iy2} Z`;
+    } else {
+      d = `M ${cx} ${cy} L ${x1} ${y1} A ${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2} Z`;
+    }
+    angle = end;
+    return h('path', { key: slice.idx, className: `dsh-genui-chart-bar dsh-genui-series-${slice.idx % 8}`, d });
+  });
+  const legendX = cx + radius + 28;
+  const legendNodes = slices.slice(0, 8).map((slice, idx) => {
+    const pct = `${((slice.value / total) * 100).toFixed(1)}%`;
+    const ly = 26 + idx * 22;
+    return h('g', { key: `lg-${idx}`, className: `dsh-genui-series-${idx % 8}` },
+      h('rect', { x: legendX, y: ly - 9, width: 10, height: 10, rx: 2, className: 'dsh-genui-chart-bar' }),
+      h('text', { x: legendX + 16, y: ly, className: 'dsh-genui-chart-tick' }, `${slice.label} (${pct})`));
+  });
+  return [
+    ...paths,
+    inner > 0 ? h('text', { key: 'center', x: cx, y: cy + 5, textAnchor: 'middle', className: 'dsh-genui-chart-tick' }, formatTick(total)) : null,
+    ...legendNodes,
+  ];
+}
+
+function renderRadarChart(block, width, height, h) {
+  const axes = [...new Set(block.series.flatMap((s) => s.points.map((p) => String(p.x))))];
+  const count = Math.max(3, axes.length);
+  const maxVal = Math.max(1e-9, ...block.series.flatMap((s) => s.points.map((p) => Math.abs(p.y))));
+  const cx = width / 2;
+  const cy = height / 2 + 4;
+  const radius = Math.min(width, height) * 0.30;
+  const angleOf = (idx) => -Math.PI / 2 + (idx / count) * Math.PI * 2;
+  const coord = (idx, ratio) => {
+    const a = angleOf(idx);
+    return [cx + radius * ratio * Math.cos(a), cy + radius * ratio * Math.sin(a)];
+  };
+  const nodes = [];
+  for (const ring of [0.25, 0.5, 0.75, 1]) {
+    const pts = Array.from({ length: count }, (_, i) => coord(i, ring).join(',')).join(' ');
+    nodes.push(h('polygon', { key: `ring-${ring}`, points: pts, fill: 'none', className: 'dsh-genui-chart-axis' }));
+  }
+  axes.forEach((label, idx) => {
+    const a = angleOf(idx);
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
+    const [x, y] = coord(idx, 1);
+    const [lx, ly] = coord(idx, 1.18);
+    const anchor = cos > 0.25 ? 'start' : cos < -0.25 ? 'end' : 'middle';
+    const dy = sin < -0.5 ? -2 : sin > 0.5 ? 10 : 4;
+    nodes.push(h('line', { key: `ax-${idx}`, x1: cx, y1: cy, x2: x, y2: y, className: 'dsh-genui-chart-axis' }));
+    nodes.push(h('text', { key: `lb-${idx}`, x: lx, y: ly + dy, textAnchor: anchor, className: 'dsh-genui-chart-tick' }, label));
+  });
+  block.series.forEach((series, sIdx) => {
+    const pts = axes.map((ax, idx) => {
+      const pt = series.points.find((p) => String(p.x) === ax);
+      return coord(idx, Math.max(0, (pt?.y ?? 0) / maxVal)).join(',');
+    }).join(' ');
+    nodes.push(h('polygon', { key: `radar-a-${sIdx}`, points: pts, className: `dsh-genui-chart-area dsh-genui-series-${sIdx % 8}` }));
+    nodes.push(h('polygon', { key: `radar-l-${sIdx}`, points: pts, fill: 'none', className: `dsh-genui-chart-line dsh-genui-series-${sIdx % 8}` }));
+  });
+  return nodes;
+}
+
+function renderFunnelChart(block, width, height, h) {
+  const pts = block.series[0]?.points || [];
+  const maxVal = Math.max(1e-9, ...pts.map((p) => Math.max(0, p.y)));
+  const rowH = Math.max(22, (height - 20) / Math.max(1, pts.length));
+  return pts.map((pt, idx) => {
+    const ratio = Math.max(0.16, Math.max(0, pt.y) / maxVal);
+    const barW = (width - 140) * ratio;
+    const x = (width - barW) / 2;
+    const y = 10 + idx * rowH;
+    return h('g', { key: idx, className: `dsh-genui-series-${idx % 8}` },
+      h('rect', { x, y: y + 2, width: barW, height: Math.max(14, rowH - 6), rx: 4, className: 'dsh-genui-chart-bar' }),
+      h('text', { x: width / 2, y: y + rowH * 0.62, textAnchor: 'middle', className: 'dsh-genui-treemap-label' }, `${pt.x}: ${formatTick(pt.y)}`));
+  });
+}
+
+function renderHeatmapChart(block, width, height, h) {
+  const cols = [...new Set(block.series.flatMap((s) => s.points.map((p) => String(p.x))))];
+  const rows = block.series;
+  const maxVal = Math.max(1e-9, ...rows.flatMap((s) => s.points.map((p) => p.y)));
+  const minVal = Math.min(0, ...rows.flatMap((s) => s.points.map((p) => p.y)));
+  const left = 74;
+  const top = 16;
+  const bottom = 28;
+  const cellW = Math.max(18, (width - left - 16) / Math.max(1, cols.length));
+  const cellH = Math.max(18, (height - top - bottom) / Math.max(1, rows.length));
+  const nodes = [];
+  cols.forEach((col, cIdx) => {
+    nodes.push(h('text', { key: `hc-${cIdx}`, x: left + cIdx * cellW + cellW / 2, y: height - 8, textAnchor: 'middle', className: 'dsh-genui-chart-tick' }, col));
+  });
+  rows.forEach((series, rIdx) => {
+    nodes.push(h('text', { key: `hr-${rIdx}`, x: left - 8, y: top + rIdx * cellH + cellH / 2 + 4, textAnchor: 'end', className: 'dsh-genui-chart-tick' }, series.name));
+    cols.forEach((col, cIdx) => {
+      const pt = series.points.find((p) => String(p.x) === col);
+      const val = pt?.y ?? 0;
+      const intensity = maxVal === minVal ? 0.5 : Math.max(0.12, (val - minVal) / (maxVal - minVal));
+      nodes.push(h('rect', {
+        key: `cell-${rIdx}-${cIdx}`,
+        x: left + cIdx * cellW + 2,
+        y: top + rIdx * cellH + 2,
+        width: Math.max(4, cellW - 4),
+        height: Math.max(4, cellH - 4),
+        rx: 4,
+        className: 'dsh-genui-chart-bar dsh-genui-series-0',
+        fillOpacity: intensity.toFixed(2),
+      }));
+      if (cellW >= 36 && cellH >= 20) {
+        nodes.push(h('text', { key: `cv-${rIdx}-${cIdx}`, x: left + cIdx * cellW + cellW / 2, y: top + rIdx * cellH + cellH / 2 + 4, textAnchor: 'middle', className: 'dsh-genui-chart-tick' }, formatTick(val)));
+      }
+    });
+  });
+  return nodes;
+}
+
 export function ChartRenderer({ block }) {
   const h = React.createElement;
   const clipId = `dsh-genui-clip-${React.useId().replace(/[^A-Za-z0-9_-]/g, '')}`;
   const [figureRef, width] = useChartWidth();
   const height = Math.max(180, Math.min(220, Math.round(width * 0.3)));
+  const allPoints = block.series.flatMap((series) => series.points);
+  const summary = `${block.variant} chart with ${block.series.length} series and ${allPoints.length} points.`;
+  const rows = block.series.flatMap((series) => series.points.map((point) => ({ series: series.name, x: point.x, y: point.y })));
+
+  if (block.variant === 'pie' || block.variant === 'donut' || block.variant === 'radar' || block.variant === 'funnel' || block.variant === 'heatmap') {
+    const special = block.variant === 'pie' || block.variant === 'donut'
+      ? renderPolarChart(block, width, height, h)
+      : block.variant === 'radar'
+        ? renderRadarChart(block, width, height, h)
+        : block.variant === 'funnel'
+          ? renderFunnelChart(block, width, height, h)
+          : renderHeatmapChart(block, width, height, h);
+    return h('figure', { className: 'dsh-genui-chart', ref: figureRef },
+      h('svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': summary, className: 'dsh-genui-chart-svg' }, special),
+      h('figcaption', null,
+        h('span', { className: 'dsh-genui-sr-only' }, summary),
+        block.legend !== false && (block.variant === 'radar' || block.variant === 'heatmap')
+          ? h('ul', { className: 'dsh-genui-chart-legend', 'aria-label': '图表系列' }, block.series.map((series, index) =>
+            h('li', { key: index, className: `dsh-genui-series-${index % 8}` }, h('span', { className: 'dsh-genui-legend-swatch', 'aria-hidden': true }), series.name)))
+          : null,
+        h('details', { className: 'dsh-genui-chart-data' },
+          h('summary', null, '查看图表数据'),
+          h('div', { className: 'dsh-genui-table-wrap' },
+            h('table', null,
+              h('thead', null, h('tr', null, h('th', { scope: 'col' }, '系列'), h('th', { scope: 'col' }, 'X'), h('th', { scope: 'col' }, 'Y'))),
+              h('tbody', null, rows.map((row, index) => h('tr', { key: index }, h('td', null, row.series), h('td', null, String(row.x)), h('td', null, String(row.y))))))))));
+  }
+
   const margin = { top: 14, right: 16, bottom: 38, left: 54 };
   const plotWidth = width - margin.left - margin.right;
   const plotHeight = height - margin.top - margin.bottom;
-  const allPoints = block.series.flatMap((series) => series.points);
   const allX = [...new Set(allPoints.map((point) => point.x))];
   const numericX = allX.length > 0 && allX.every((value) => typeof value === 'number');
   const xLabels = allX.map((value) => String(value));
@@ -166,8 +334,6 @@ export function ChartRenderer({ block }) {
     ? Math.max(10, Math.min(90, plotWidth / Math.max(1, groups.length) * 0.68))
     : plotWidth / Math.max(1, groups.length) * 0.72;
   const stacked = new Map();
-  const summary = `${block.variant} chart with ${block.series.length} series and ${allPoints.length} points.`;
-  const rows = block.series.flatMap((series) => series.points.map((point) => ({ series: series.name, x: point.x, y: point.y })));
   const children = [];
   const marks = [];
 

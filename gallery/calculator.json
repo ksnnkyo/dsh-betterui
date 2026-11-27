@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "id": "gallery-calculator",
+  "title": "交互式资源与方案估算器",
+  "subtitle": "滑块与选项即时本地重算（0 模型调用）· 支持逐条批注与多选队列回填",
+  "state": {
+    "seats": 12,
+    "replicas": 3,
+    "plan": "Pro",
+    "ha": true
+  },
+  "computed": {
+    "unitPrice": "plan == 'Enterprise' ? 68 : (plan == 'Pro' ? 29 : 12)",
+    "haFactor": "ha ? 1.5 : 1",
+    "monthlyCost": "round((seats * unitPrice + replicas * 45) * haFactor, 0)",
+    "annualCost": "round(monthlyCost * 12 * 0.85, 0)",
+    "slaScore": "min(99.99, round(99.0 + replicas * 0.25 + (ha ? 0.24 : 0), 2))"
+  },
+  "blocks": [
+    {
+      "type": "grid",
+      "columns": 3,
+      "blocks": [
+        { "type": "metric", "label": "预估月成本", "expr": "monthlyCost", "prefix": "$", "hint": "随滑块实时重算", "tone": "info" },
+        { "type": "metric", "label": "年付优惠价", "expr": "annualCost", "prefix": "$", "delta": "-15%", "tone": "success" },
+        { "type": "gauge", "label": "预估 SLA", "value": 99.9, "expr": "slaScore", "min": 98, "max": 100, "unit": "%", "tone": "success" }
+      ]
+    },
+    {
+      "type": "tabs",
+      "items": [
+        {
+          "id": "sizing",
+          "label": "参数试算",
+          "blocks": [
+            { "type": "choice", "label": "套餐版本", "bind": "plan", "options": ["Basic", "Pro", "Enterprise"], "value": "Pro", "allowOther": true },
+            { "type": "slider", "label": "团队席位数", "bind": "seats", "min": 1, "max": 100, "step": 1, "value": 12, "unit": "人" },
+            { "type": "stepper", "label": "推理副本数", "bind": "replicas", "min": 1, "max": 12, "step": 1, "value": 3, "unit": "台" },
+            { "type": "toggle", "label": "启用跨可用区高可用 (×1.5)", "bind": "ha", "value": true },
+            { "type": "text", "text": "当前配置：${plan} 套餐 · ${seats} 人 · ${replicas} 副本，预计月费用 $${monthlyCost}。", "tone": "info" }
+          ]
+        },
+        {
+          "id": "decision",
+          "label": "加权决策",
+          "blocks": [
+            {
+              "type": "decision",
+              "title": "拖动权重即时重排推荐方案",
+              "criteria": [
+                { "key": "cost", "label": "成本优势", "weight": 35 },
+                { "key": "reliability", "label": "稳定性", "weight": 45 },
+                { "key": "speed", "label": "交付速度", "weight": 20 }
+              ],
+              "options": [
+                { "name": "双活灰度部署", "summary": "零停机切换", "scores": { "cost": 7, "reliability": 9.5, "speed": 7.5 } },
+                { "name": "单集群滚动升级", "summary": "成本更低", "scores": { "cost": 9, "reliability": 7.5, "speed": 9 } }
+              ],
+              "commentable": true,
+              "mode": "queue"
+            }
+          ]
+        },
+        {
+          "id": "checklist",
+          "label": "确认清单",
+          "blocks": [
+            {
+              "type": "checklist",
+              "title": "上线前核验（支持逐条批注）",
+              "items": [
+                { "label": "完成数据库只读副本预热", "checked": true },
+                { "label": "演练自动熔断回滚脚本", "checked": false },
+                { "label": "确认告警值班路由", "checked": false }
+              ],
+              "commentable": true,
+              "allowOther": true,
+              "submitPrompt": "检查清单确认结果：",
+              "mode": "queue"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "button",
+      "label": "将当前试算参数加入待发送回复",
+      "prompt": "采用 ${plan} 套餐（${seats} 人、${replicas} 副本、高可用=${ha}），预估月成本 $${monthlyCost}，请据此输出部署清单。",
+      "tone": "success",
+      "mode": "queue"
+    }
+  ],
+  "caption": "所有公式与权重在浏览器本地安全计算（零 eval / 零模型往返）"
+}

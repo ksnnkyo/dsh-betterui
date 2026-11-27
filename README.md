@@ -1,26 +1,36 @@
 # dsh-betterui (`@local/dsh-genui-gallery`)
 
-适配 **DeepSeek Harness `0.2.2-rc.5`** 的生成式 UI 与图示渲染插件。
+适配 **DeepSeek Harness `0.2.2-rc.5`** 的全量生成式 UI、实时交互画廊与图示渲染插件（`v0.2.0`）。
 
-模型通过封闭的 **14 块 DSL** 输出交互卡片，或直接输出标准 ` ```mermaid ` 围栏渲染流程图、架构图、时序图等图示；服务端与客户端共用同一份 JSON Schema 校验契约，支持流式渐进渲染、本地表格排序、表单参数回填、`render_ui` 同轮自修与 turn-end 一次性修复。
+模型通过统一 JSON Schema 校验的 **10 大分组 91 个组件**输出交互卡片，或直接输出标准 ` ```mermaid ` 围栏渲染流程图、架构图、时序图等图示；支持**内置可视化 Gallery + 实时 Playground 调试面板**、**多项收集队列 + 逐条批注 + Other 自由补充**、**滑块与零 `eval` 本地公式实时重算**、**输入框快捷工具栏**、**可视化热更新配置页**以及 `render_ui` 同轮自修与 turn-end 一次性修复。
 
 ---
 
 ## 效果预览
 
-### 1. Mermaid 架构图与内嵌流程图卡片（按需懒加载 + 缩放 + 源码展开）
+### 1. 滑块 + 安全本地公式实时重算 + 多项收集队列与输入框工具栏（v0.2.0）
+
+![滑块本地重算与多项批注队列回填效果](./docs/assets/preview-calculator-queue.png)
+
+### 2. 内置可视化 Gallery、91 组件目录与实时 Playground 面板（v0.2.0）
+
+![内置 Gallery 与实时 Playground 面板](./docs/assets/preview-gallery-playground.png)
+
+### 3. 全新 10 大分组组件生态（深色主题：Pipeline / Donut / Radar / Waterfall / Treemap / 离线 Map / Diff）
+
+![v0.2.0 全新组件生态展示](./docs/assets/preview-components-v2.png)
+
+### 4. Mermaid 架构图与内嵌流程图卡片（按需懒加载 + 缩放 + 源码展开）
 
 ![Mermaid 架构图与流程图渲染效果](./docs/assets/preview-mermaid.png)
 
-### 2. 数据洞察卡片（KPI 指标 + 折线 / 面积 / 堆叠柱状 / 散点图 + 可排序表格）
+### 5. 数据洞察卡片（KPI 指标 + 折线 / 面积 / 堆叠柱状 / 散点图 + 可排序表格）
 
 ![数据洞察与统计图表渲染效果](./docs/assets/preview-dashboard.png)
 
-### 3. 交互闭环卡片（决策按钮 + 6 类受控表单 + 进度条与里程碑时间线）
+### 6. 交互决策与受控表单卡片 + 深色主题自适应
 
 ![交互决策与表单卡片渲染效果](./docs/assets/preview-interactive.png)
-
-### 4. 深色主题自适应（Mermaid 图示与设计令牌同步切换）
 
 ![深色主题自适应效果](./docs/assets/preview-dark.png)
 
@@ -28,39 +38,38 @@
 
 ## 核心特性
 
-- **原生官方扩展点，不劫持助手节点**：仅注册 `conversation.chat.markdown.fence`（无 `key` HOC 层）和 `tool.call.toolview`（`key: 'render_ui'`），不替换 `conversation.chat.node`，完整保留宿主 Markdown、工具卡、流式与推理视图。
-- **主包轻量 + Mermaid 按需懒加载**：客户端复用宿主 React，不引入外部 UI 组件库；主入口 `client.js` 仅约 125 KB，Mermaid 运行时拆分为同级 chunk `client.mermaid.js`，仅在首次遇到流程图/架构图时通过宿主 `require.async("./client.mermaid.js")` 按需离线加载（兼容 Web 与 Electron Desktop）。
-- **全量 Mermaid 图示渲染**：同时支持独立 ` ```mermaid ` 围栏与 `gui` 卡片内嵌 `mermaid` 块，覆盖 `flowchart`、`architecture-beta`、`sequenceDiagram`、`stateDiagram-v2`、`erDiagram`、`classDiagram` 等；提供缩放（50%–250%）、源码查看/复制、语法错误兜底与深浅色主题自动联动。
-- **单一契约真相**：[dsl.schema.json](./dsl.schema.json) 是唯一字段契约来源，校验器、系统提示词字段表、`spec.json` 与 7 张 gallery 示例卡完全同源。
-- **可控交互闭环**：表格排序与表单编辑纯本地执行不消耗模型调用；草稿回填使用 `captureInsertion()` + `insertText()` 追加而不覆盖已有输入；`send` 模式仅在空草稿、空附件且处于 `plain` 阶段才直接提交，否则自动降级为草稿。
-- **严格安全边界**：模型文本一律纯文本渲染，禁止 `dangerouslySetInnerHTML`；Mermaid 渲染前后多层净化，无外部网络请求、无文件读取或图片代理；每张卡片和每张图示均有独立错误边界。
+- **10 大分组 · 91 个完整组件**：全量覆盖 Paseo GenUI 的 **88 个组件**（`layout` / `content` / `data` / `media` / `inputs` / `widgets` / `project` / `dev` / `manage` / `evidence`）并向后兼容保留 `stats`、`buttons`、`mermaid`，支持 Paseo PascalCase 别名自动归一化（如 `KeyValue` → `kv`、`OptionCards` → `option_cards`、`StackTrace` → `stack_trace`）与最长 6 层布局嵌套。
+- **内置可视化 Gallery + 实时 Playground**：在对话输入框左侧点击 **`GenUI`** 按钮（或下拉菜单）即可打开内置浮层面板，包含 **示例画廊（8 张完整示例卡）**、**91 组件目录（搜索 + 分组筛选 + 实时渲染预览 + 字段契约）** 以及 **实时分屏 Playground（GUI JSON / Mermaid 实时校验、即时预览、一键插入围栏到输入框）**。
+- **多项收集队列 + 逐条批注 + Other 补充回路**：
+  - 支持 `mode: 'queue'` 与 `commentable: true`（`list` / `table` / `timeline` / `checklist` / `plan` / `steps` / `findings` / `decision` / `option_cards`）及 `allowOther: true`（`buttons` / `choice` / `radio` / `option_cards` / `checklist`）；
+  - 用户可在同一张卡片上勾选多项、对特定条目写批注、补充未列出的 Other 选项，收集项实时汇总在输入框上方 `conversation.input.dock` 悬浮条中，支持 **汇总回填 / 立即发送 / 清空 / 单条移除**。
+- **滑块 + 安全本地公式重算（零模型调用）**：内置零 `eval` / 零 `Function` 的纯递归下降 AST 公式求值器（[lib/formula.js](./lib/formula.js)），支持卡片级 `state` + `computed`、`slider`/`stepper`/`toggle`/`choice`/`rating`/`form` 双向绑定、`metric`/`stats`/`gauge` 动态表达式、`decision` 加权决策滑块、`estimate` 实时小计以及 `${expr}`/`{{expr}}` 文本与提示词模板插值。
+- **原生官方扩展点，零侵入宿主**：仅注册 5 个官方插件槽位（`conversation.chat.markdown.fence`、`tool.call.toolview`、`plugins.row.config`、`conversation.input.dock`、`conversation.input.left`），不劫持 `conversation.chat.node`，完整保留宿主 Markdown、流式与推理视图。
+- **Mermaid 按需懒加载 + 严格安全边界**：主包复用宿主 React，Mermaid 运行时拆分为同级懒加载 chunk `client.mermaid.js`；纯文本渲染禁止 `dangerouslySetInnerHTML`，零外部网络/图片代理请求，Mermaid 多层指令与 SVG/CSS/SMIL 净化，所有状态与队列按 `sessionId` 隔离并在 `connection/reset` 或卸载时清理。
 
 ---
 
-## 支持的能力与块目录
+## 10 大分组 91 组件完整目录
 
-除独立 ` ```mermaid ` 围栏外，` ```gui ` 卡片 DSL 支持以下 **14 种封闭块**：
+除独立 ` ```mermaid ` 围栏外，` ```gui ` 卡片 DSL 覆盖以下 **10 组 91 个组件**（所有字段契约由 [lib/catalog-spec.js](./lib/catalog-spec.js) 唯一生成并固化在 [dsl.schema.json](./dsl.schema.json)）：
 
-| 类型 | 用途 | 关键字段 |
-|---|---|---|
-| `text` | 正文段落，支持语义色调与加粗 | `text` / `tone?` / `strong?` |
-| `callout` | 结论、提示、警告或错误框 | `title?` / `text` / `tone?` |
-| `stats` | 2–4 个核心指标卡片 + 变化量 | `items[{label, value, delta?, hint?}]` |
-| `kv` | 1–4 列紧凑键值定义列表 | `items[{k, v}]` / `columns?` |
-| `list` | 有序/无序列表，支持副文本提示 | `items[string \| {text, hint?}]` / `ordered?` |
-| `chart` | 折线 / 面积 / 柱状（支持堆叠）/ 散点内联 SVG 图表 | `variant` / `series[{name, points:[{x,y}]}]` / `stacked?` / `smooth?` / `yMin?` / `yMax?` / `legend?` |
-| `mermaid` | 卡片内嵌 Mermaid 流程图 / 架构图 / 时序图等 | `code` / `caption?` |
-| `table` | 本地排序数据表，数字列自动右对齐 + 等宽数字 | `columns[{key, title, align?, format?}]` / `rows[]` / `sortable?` / `caption?` / `maxRows?` |
-| `form` | 6 种受控字段表单，提交拼装为结构化消息 | `fields[{key, label, kind, options?, value?}]` / `submitLabel?` / `submitPrompt` / `mode?` |
-| `buttons` | 单行 / 自动换行 / 纵排决策按钮组 | `items[{label, prompt, tone?, hint?}]` / `mode?` / `layout?` |
-| `progress` | 完成度 / 配额进度条 | `items[{label, value, max?, tone?}]` / `showValue?` |
-| `timeline` | 竖向里程碑 / 事件时间线 | `items[{label, at?, text?, tone?}]` |
-| `divider` | 带可选标题的分隔线 | `label?` |
-| `code` | 等宽纯文本代码 / 配置展示 | `language?` / `text` / `caption?` |
+| 分组 | 数量 | 组件列表 |
+|---|---:|---|
+| **1. Layout（布局）** | 8 | `card`, `row`, `stack`, `grid`, `tabs`, `details`, `divider`, `carousel` |
+| **2. Content（内容）** | 13 | `text`, `callout`, `draft`, `metric`, `stats`, `badge`, `icon`, `kv` (`KeyValue`), `image`, `file`, `entity`, `sources`, `list` |
+| **3. Data（数据与图示）** | 16 | `table`, `chart`（`line`/`area`/`bar`/`scatter`/`pie`/`donut`/`radar`/`funnel`/`heatmap`）, `sparkline`, `progress`, `gauge`, `segmented_bar`, `steps`, `timeline`, `calendar`, `calendar_heatmap`, `tree`, `code`, `snippet`, `diff`, `diagram`, `mermaid` |
+| **4. Media（媒体与离线空间）** | 4 | `image_search`, `gallery`, `map`（离线 SVG 投影）, `hotspots` |
+| **5. Inputs（交互输入与队列）** | 20 | `slider`, `stepper`, `toggle`, `choice`, `radio`, `select`, `checklist`, `list_editor`, `input`, `textarea`, `date_input`, `rating`, `option_cards`, `swatches`, `editable_table`, `button`, `buttons`, `form`（7 类字段含 `slider` + `computed[]`）, `follow_ups`, `other` |
+| **6. Widgets（学习与小工具）** | 4 | `timer`, `quiz`, `flashcards`, `walkthrough` |
+| **7. Project（代码仓与协作）** | 6 | `changes`, `commits`, `pull_request`, `threads`, `tests`, `json` |
+| **8. Dev（研发诊断与性能）** | 9 | `logs`, `stack_trace`, `findings`, `coverage`, `dependencies`, `pipeline`, `benchmark`, `waterfall`, `treemap` |
+| **9. Manage（项目与决策）** | 7 | `board`, `roadmap`, `status`, `plan`, `decision`（实时权重滑块）, `estimate`（实时估算表）, `environments` |
+| **10. Evidence（验收与溯源）** | 4 | `acceptance`, `compare`, `transcript`, `provenance` |
 
 - `tone` 枚举：`neutral | info | success | warn | error`
-- `form.fields[].kind` 枚举：`text | textarea | number | select | checkbox | date`
-- `mode` 枚举：`draft`（默认）`| send`；`buttons.layout` 枚举：`row`（默认）`| wrap | stack`
+- `mode` 枚举：`draft`（默认）`| send | queue`
+- `form.fields[].kind` 枚举：`text | textarea | number | slider | select | checkbox | date`
+- 公式安全函数白名单：`round`, `floor`, `ceil`, `abs`, `min`, `max`, `clamp`, `sum`, `avg`, `fmt`, `pct`, `len`（支持算术、比较、逻辑与三元运算符，拦截 `__proto__` / `constructor` / `prototype` 与任意未授权函数）
 
 ---
 
@@ -80,11 +89,8 @@ npm ci
 # 2. 运行完整测试、构建与冒烟校验
 npm run verify
 
-# 3. 链接插件到指定 profile（例如 genui）
-dsh plugin --profile genui add "$PWD"
-
-# 4. 启动该 profile
-dsh --profile genui
+# 3. 链接插件到指定 profile（桌面客户端默认使用 desktop）
+dsh plugin --profile desktop add "$PWD"
 ```
 
 ### 方式二：从 GitHub Release 安装包安装
@@ -92,97 +98,70 @@ dsh --profile genui
 从 [Releases](https://github.com/ksnnkyo/dsh-betterui/releases) 下载对应版本的 `.tgz` 安装包（已预构建 `client.js` 与 `client.mermaid.js`），直接添加：
 
 ```sh
-dsh plugin --profile genui add ./local-dsh-genui-gallery-0.1.1.tgz
-dsh --profile genui
+dsh plugin --profile desktop add ./local-dsh-genui-gallery-0.2.0.tgz
 ```
 
 ### 验证与卸载
 
 ```sh
-# 确认配置层已挂载 genui-gallery
+# 命令行 profile 可通过 --dump-config 核对（desktop profile 由桌面端托管）
+dsh plugin --profile genui add "$PWD"
 dsh --profile genui --dump-config
 
 # 卸载插件
-dsh plugin --profile genui remove @local/dsh-genui-gallery
+dsh plugin --profile desktop remove @local/dsh-genui-gallery
 ```
 
-启动后可访问宿主同源的 `GET /dsh-genui-gallery/health`，确认返回 `"blocks": 14, "gallery": 7`。
+启动后可访问宿主同源的 `GET /dsh-genui-gallery/health`，确认返回 `"blocks": 91, "gallery": 8`。
 
 ---
 
 ## 使用说明
 
-### 自然语言直接触发
+### 1. 自然语言直接触发（无需背诵组件名）
 
 启用插件后，系统提示词会自动告知模型何时使用图示与交互卡片，**平时提问无需提及 `gui`、`mermaid`、`chart` 等技术词汇**。例如：
 
+- 「帮我做一个带滑块的云服务器成本估算器，能切换套餐和高可用开关，实时算月费和年费」→ 自动生成带 `state`/`computed`/`slider`/`choice`/`metric` 的本地估算卡。
+- 「把这 3 个重构方案做成可调权重的决策矩阵，并附带一份可逐条批注的迁移检查清单」→ 自动生成 `decision` + `checklist(commentable: true, allowOther: true)` 卡片。
 - 「帮我画一下用户下单到支付回调的业务流程图，包含风控拦截和超时回滚分支」→ 自动输出 ` ```mermaid ` 流程图并渲染为 SVG。
-- 「画一张微服务网关、鉴权、缓存和主从数据库的系统架构图」→ 自动渲染架构图。
-- 「把这 5 天的 QPS 和 P99 延迟画成趋势图，并做一张可按延迟排序的对比表」→ 自动渲染带 `chart` + `table` 的 ` ```gui ` 卡片。
-- 「给我做一份上线参数单，填完灰度比例和回滚开关后生成发布脚本」→ 自动渲染带 `form` 的交互卡片。
-- 普通问答（如概念解释）默认保持纯文本散文，不会被强行套卡片。
+- 「把这次 PR 的变更文件、单测结果和代码审查发现整理成研发面板」→ 自动生成 `pull_request` + `changes` + `tests` + `findings` 卡片。
 
-### 独立 Mermaid 围栏
+### 2. 输入框快捷入口与 Gallery / Playground
 
-模型可直接输出标准 ` ```mermaid ` 代码块。流式输出期间保持源码显示不闪烁，结束后自动渲染为可缩放 SVG；语法出错时局部降级为错误卡片并展开原始源码：
+- 点击对话框输入框左下角的 **`GenUI`** 按钮直接打开内置 **示例画廊**；
+- 点击右侧 **`▾`** 快捷菜单可直达 **浏览 88+ 组件目录**、**打开实时 Playground**，或一键插入常用提示模板（架构图 / 交互对比决策卡 / 滑块估算计算器 / 发布检查清单）。
 
-````markdown
-```mermaid
-flowchart LR
-  Client[客户端] --> Gateway[API 网关]
-  Gateway --> Auth{鉴权}
-  Auth -- 失败 --> Reject[401 拒绝]
-  Auth -- 通过 --> Service[业务服务]
-```
-````
-
-### `gui` 交互卡片与双通道校验
-
-默认引导模型输出 ` ```gui ` 围栏（支持流式渐进更新）；如果模型误用 `json` 或无语言代码块且内容为完整合法的 v1 卡片，也会自动渲染，普通 JSON 及 `text`/`markdown`/`javascript` 等其他语言代码块原样保留：
+### 3. 反应式本地公式卡片示例
 
 ````gui
 {
   "version": 1,
-  "id": "release-check",
-  "title": "发布检查",
+  "id": "cost-estimator",
+  "title": "资源估算器",
+  "state": { "seats": 12, "plan": "Pro", "ha": true },
+  "computed": {
+    "unitPrice": "plan == 'Enterprise' ? 68 : (plan == 'Pro' ? 29 : 12)",
+    "monthlyCost": "round(seats * unitPrice * (ha ? 1.5 : 1), 0)"
+  },
   "blocks": [
-    {
-      "type": "table",
-      "sortable": true,
-      "columns": [
-        { "key": "name", "title": "服务" },
-        { "key": "errors", "title": "错误数", "format": "integer" }
-      ],
-      "rows": [
-        { "name": "gateway", "errors": 12 },
-        { "name": "storage", "errors": 3 }
-      ]
-    },
-    {
-      "type": "buttons",
-      "items": [
-        { "label": "检查失败项", "prompt": "请展开错误数最高的服务，给出排查步骤。" }
-      ]
-    }
+    { "type": "metric", "label": "预估月成本", "expr": "monthlyCost", "prefix": "$", "tone": "info" },
+    { "type": "choice", "label": "套餐", "bind": "plan", "options": ["Basic", "Pro", "Enterprise"], "value": "Pro" },
+    { "type": "slider", "label": "团队席位", "bind": "seats", "min": 1, "max": 100, "value": 12, "unit": "人" },
+    { "type": "toggle", "label": "启用高可用 (×1.5)", "bind": "ha", "value": true },
+    { "type": "button", "label": "加入待发送回复", "mode": "queue", "prompt": "采用 ${plan} 套餐（${seats} 人），预计月费 $${monthlyCost}。" }
   ]
 }
 ````
 
-- **`render_ui` 工具（同轮自修）**：模型需要确保卡片无误时可调用 `render_ui({ card, summary })`，服务端先校验并返回 `{ ok, blockCount, errors, warnings }`；非法卡不渲染，模型可在同一轮定向修复。
-- **turn-end 修复（兜底）**：当 `repair: 'once'` 且模型直接输出非法 ` ```gui ` 围栏时，回合结束自动追加一次带精确路径报错的修复追问（每个原始用户消息最多一次，不原地替换原消息）。
-- **动作语义**：
-  - `mode: 'draft'`（默认）：通过 `captureInsertion()` + `insertText()` 追加到输入框，不覆盖已有草稿。
-  - `mode: 'send'`：仅在空草稿、空附件、`plain` 阶段立即提交，否则自动降级为草稿并给出卡片内提示。
-  - 非 `plain` 阶段自动禁用动作，并在卡片内明示原因。
-
 ---
 
-## 配置项
+## 配置项（支持桌面端图形界面实时热更新）
 
-所有配置项均已声明为 `.volatile()` 并注册到 DeepSeek Harness 官方插件配置插槽 `plugins.row.config`（`@local/dsh-genui-gallery#genui-gallery`），支持**在图形界面直接修改并即时热生效（无需重启插件）**：
+所有配置项均已声明为 `.volatile()` 并注册到 DeepSeek Harness 官方配置插槽 `plugins.row.config`（`@local/dsh-genui-gallery#genui-gallery`），修改后通过 `loader/volatile-update` 即时生效：
 
-- **图形界面入口**：在 DeepSeek Harness 左侧边栏打开 **Plugins（插件）** → 点击 `@local/dsh-genui-gallery` → 在组件列表点击 `genui-gallery` 右侧的 **Configure（配置）**，即可修改下列全部 7 项配置或点击「恢复默认」。
-- **配置文件方式**：也可在 `<DSH_HOME>/profiles/genui/cordis.patch.yml` 中手工覆盖。
+- **图形界面入口**：在 DeepSeek Harness 左侧边栏打开 **Plugins（插件）** → 点击 `@local/dsh-genui-gallery` → 点击 `genui-gallery` 右侧 **Configure（配置）**。
+- **配置文件方式**：也可在 `<DSH_HOME>/profiles/<profile>/cordis.patch.yml` 中手工覆盖。
 
 | 字段 | 默认值 | 说明 |
 |---|---|---|
@@ -191,54 +170,37 @@ flowchart LR
 | `promptMode` | `standard` | 提示词档位：`off` / `mini` / `standard` / `plus` |
 | `repair` | `once` | turn-end 自动修复：`off` / `once` |
 | `galleryRoute` | `true` | 是否注册三个只读 HTTP 路由 |
-| `maxBlocks` | `24` | 单卡块数上限（可收紧至 `1..24`） |
+| `maxBlocks` | `24` | 单卡块数上限（`1..24`） |
 | `maxCardBytes` | `262144` | 规范化卡片 UTF-8 字节上限（`1024..1048576`） |
 
 `promptMode` 档位对比：
 
 | 档位 | 内容 | 适用场景 |
 |---|---|---|
-| `off` | 不注入提示词、不注册 `render_ui`，保留围栏渲染器 | 只想渲染既有 `gui` / `mermaid` 围栏 |
+| `off` | 不注入提示词、不注册 `render_ui`，保留渲染器与 Gallery/Playground | 只想渲染既有卡片或手动使用 Playground |
 | `mini` | 精简说明 + 最小示例 + 6 条规则 | 长上下文 / 小模型 |
-| `standard` | `mini` + 14 块字段表 + 交互说明（**默认**） | 日常主力使用 |
-| `plus` | `standard` + 7 张完整 gallery 示例卡 | 需要最高格式遵循率 |
-
-在 `<DSH_HOME>/profiles/genui/cordis.patch.yml` 中覆盖配置（未写字段由 Schema 自动补默认值）：
-
-```yaml
-- id: genui-gallery
-  name: '@local/dsh-genui-gallery'
-  config:
-    promptMode: standard
-    repair: once
-    galleryRoute: true
-    maxBlocks: 24
-    maxCardBytes: 262144
-```
+| `standard` | `mini` + 14 核心块字段表 + 全量 10 组 91 组件索引 + 反应式/队列说明（**默认**） | 日常主力使用（兼顾发现率与 token 成本） |
+| `plus` | 全量 91 组件完整字段表 + 8 张完整 gallery 示例卡 | 需要最高复杂卡片遵循率 |
 
 ---
 
 ## HTTP 路由
 
-在宿主 origin 下提供三个只读端点：
-
 | 路径 | 返回内容 |
 |---|---|
-| `GET /dsh-genui-gallery/gallery.json` | 7 张内置 gallery 示例卡（含统计图、决策、进度、表单、参考配置与架构/流程图） |
-| `GET /dsh-genui-gallery/spec.json` | 14 块机器可读目录、字段类型与当前运行时限制 |
-| `GET /dsh-genui-gallery/health` | 版本、提示词档位、块数（14）、gallery 数（7）与限制 |
+| `GET /dsh-genui-gallery/gallery.json` | 8 张内置 gallery 示例卡（含估算器、决策、图表、表单、项目、参考与 Mermaid） |
+| `GET /dsh-genui-gallery/spec.json` | 10 组 91 组件机器可读目录、字段类型与运行时限制 |
+| `GET /dsh-genui-gallery/health` | 版本、提示词档位、块数（`91`）、gallery 数（`8`）与限制 |
 
 ---
 
 ## 安全边界
 
-- **纯文本渲染**：`text`、`callout`、`code` 和所有标签均走 React 文本节点，禁止 `dangerouslySetInnerHTML`。
-- **Mermaid 多层防注入**：
-  1. 渲染前剥离 `%%{...}%%` 指令，初始化锁定 `securityLevel: 'strict'`、`htmlLabels: false`、`maxTextSize: 20000` 及 `secure` 指令键列表（阻止 `themeCSS` 等注入）；
-  2. 渲染后经 `DOMParser` 递归剥离 `<script>`/`<iframe>`/SMIL（`<set>`/`<animate>` 等）标签、`on*` 事件属性、`@import`、`image-set()`、CSS 转义绕过、外部 `url()` 与非 `#` 锚点链接，再通过 `replaceChildren(importNode(...))` 安全挂载；
-  3. 独立 ` ```mermaid ` 围栏同样受 20,000 字符上限保护。
-- **零外部 IO 入口**：不提供文件读取、网络抓取或图片代理。
-- **隔离与清理**：所有宿主槽位、事件监听与 `<style>` 注入均纳入 `ctx.effect()` 清理；卡片交互状态按 `sessionId` 隔离并受 LRU 上限保护，在浏览器 `connection/reset` 或插件卸载时清理（服务端 `session/disposed` 清理修复账本）。
+- **纯文本渲染**：所有文本均走 React 文本节点，禁止 `dangerouslySetInnerHTML`。
+- **零 `eval` 公式引擎**：[lib/formula.js](./lib/formula.js) 采用有界递归下降词法/语法求值器（上限 160 token、嵌套深度 20），变量查找严格使用 `Object.hasOwn` 且显式拦截 `__proto__` / `constructor` / `prototype`。
+- **离线安全媒体与地图**：`image` 仅允许 `data:image/*` 内联图片（否则渲染安全离线占位）；`image_search` 与 `map` 均纯本地离线渲染，零外部图片代理或地图瓦片请求。
+- **Mermaid 多层防注入**：剥离 `%%{...}%%` 指令、锁定 `securityLevel: 'strict'` / `htmlLabels: false` / `secure` 键表；渲染后经 `DOMParser` 剥离 `<script>` / `<iframe>` / SMIL / `on*` / `@import` / `image-set()` / CSS 转义 / 外部 `url()`。
+- **隔离与清理**：全部 5 个宿主槽位、事件监听与 `<style>` 注入均纳入 `ctx.effect()` 清理；卡片状态与待发送回复队列按 `sessionId` 隔离，在 `connection/reset` 或卸载时彻底清空。
 
 ---
 
@@ -246,45 +208,51 @@ flowchart LR
 
 ```text
 dsh-betterui/
-├── dsl.schema.json         # JSON Schema 2020-12 唯一字段契约（14 块）
-├── cordis.patch.yml        # DSH bundle 插件补丁
+├── dsl.schema.json           # JSON Schema 2020-12 唯一字段契约（10 组 91 块）
+├── cordis.patch.yml          # DSH bundle 插件补丁
 ├── lib/
-│   ├── index.js            # 宿主接线：prompt / render_ui / 路由 / Config / repair
-│   ├── dsl.js              # Schema 消费、语义校验、流式解析、gallery 与 prompt 生成
-│   └── repair.js           # 闭合围栏扫描、修复计划与一次性 ledger
-├── client.source.js        # 客户端源：双插槽注册、错误边界、交互动作与主题联动
-├── client.js               # 构建产物：__ModuleLoader__ 主入口（~125 KB）
-├── client.mermaid.js       # 构建产物：按需懒加载 Mermaid chunk（gitignored，npm prepare/build 生成）
-├── docs/assets/            # README 真实渲染效果截图（浅色 / 深色 / 图表 / 交互 / Mermaid）
-├── styles.css              # 设计令牌与响应式样式
+│   ├── catalog-spec.js       # 10 组 91 组件规范、别名映射与示例真相源
+│   ├── formula.js            # 零 eval 安全递归下降公式求值与模板插值引擎
+│   ├── dsl.js                # Schema 校验、递归嵌套深度检查、流式解析与分层提示词
+│   ├── repair.js             # 闭合围栏扫描、修复计划与一次性 ledger
+│   └── index.js              # 宿主接线：prompt / render_ui / 路由 / volatile Config / repair
+├── client.source.js          # 客户端源：5 槽位注册、反应式状态上下文、错误边界与主题联动
+├── client.js                 # 构建产物：__ModuleLoader__ 主入口（~440 KB）
+├── client.mermaid.js         # 构建产物：按需懒加载 Mermaid chunk（gitignored，npm build 生成）
+├── styles.css                # 宿主主题令牌（--dsw-alias-*）与全量响应式样式
 ├── renderers/
-│   ├── index.js            # 14 块静态映射
-│   ├── primitives.js       # text/callout/stats/kv/list/progress/timeline/divider/code
-│   ├── chart.js            # 内联 SVG 统计图（line/area/bar/scatter）
-│   ├── mermaid.js          # 懒加载 Mermaid 渲染、严格净化与缩放
-│   ├── settings.js         # Plugins 页面 plugins.row.config 可视化配置表单
-│   ├── table.js            # 本地排序数据表
-│   └── form.js             # 受控表单与按钮交互
-├── gallery/*.json          # 7 张内置示例卡
-├── scripts/
-│   ├── build.mjs           # 零打包器构建脚本 + 双工厂 vm 冒烟验证
-│   ├── check.mjs           # DSL / gallery / 流式 / 修复单测
-│   └── check-host.mjs      # 宿主契约、围栏隔离与 Mermaid 安全净化单测
-└── DESIGN.md               # 完整架构设计与决策记录
+│   ├── collector.js          # ReplyQueueDock / CommentInlineTrigger / OtherInlineBox / ComposerGenuiControls
+│   ├── gallery-panel.js      # 内置 Gallery / 91 组件目录 / 实时分屏 Playground 浮层
+│   ├── layout.js             # Group 1: card/row/stack/grid/tabs/details/carousel
+│   ├── content.js            # Group 2: draft/metric/badge/icon/image/file/entity/sources
+│   ├── data.js               # Group 3: sparkline/gauge/segmented_bar/steps/calendar/heatmap/tree/snippet/diff/diagram
+│   ├── media.js              # Group 4: image_search/gallery/map/hotspots
+│   ├── inputs.js             # Group 5: slider/stepper/toggle/choice/radio/select/checklist/list_editor/input/textarea/date_input/rating/option_cards/swatches/editable_table/button/follow_ups/other
+│   ├── widgets.js            # Group 6: timer/quiz/flashcards/walkthrough
+│   ├── project.js            # Group 7: changes/commits/pull_request/threads/tests/json
+│   ├── dev.js                # Group 8: logs/stack_trace/findings/coverage/dependencies/pipeline/benchmark/waterfall/treemap
+│   ├── manage.js             # Group 9: board/roadmap/status/plan/decision/estimate/environments
+│   ├── evidence.js           # Group 10: acceptance/compare/transcript/provenance
+│   ├── primitives.js         # text/callout/stats/kv/list/progress/timeline/divider/code
+│   ├── chart.js              # 9 类内联 SVG 图表（line/area/bar/scatter/pie/donut/radar/funnel/heatmap）
+│   ├── table.js              # 本地排序与行级批注数据表
+│   ├── form.js               # 7 类字段受控表单（含 slider 与 computed[] 本地公式）与按钮组
+│   ├── mermaid.js            # 懒加载 Mermaid 渲染、严格净化与缩放
+│   ├── settings.js           # Plugins 页面 plugins.row.config 可视化配置表单
+│   └── index.js              # 91 块静态映射
+├── gallery/*.json            # 8 张内置示例卡（含交互式估算器 calculator.json）
+├── docs/assets/              # README 真实渲染效果截图
+└── scripts/
+    ├── gen-schema.mjs        # 从 lib/catalog-spec.js 生成 dsl.schema.json
+    ├── build.mjs             # 零打包器构建脚本 + 双工厂 vm 冒烟验证
+    ├── check.mjs             # 91 块正反例、别名、嵌套深度、公式引擎与流式单测
+    └── check-host.mjs        # 宿主契约、5 槽位、队列回填、热更新与 Mermaid 净化单测
 ```
 
 开发命令：
 
 ```sh
-npm run check   # 运行 28 项 Node / 宿主契约测试与全量源文件语法检查
+npm run check   # 运行 32 项 Node / 宿主契约测试与全量源文件语法检查
 npm run build   # 构建 client.js 与懒加载 chunk client.mermaid.js（npm install/ci 自动执行）
 npm run verify  # 完整测试 + 构建 + 双模块工厂 vm 冒烟 + 产物语法检查
 ```
-
-> `client.js` 与 `client.mermaid.js` 均为构建产物，请勿直接手工编辑。更详尽的架构动机、平台契约核实记录与决策日志请参阅 [DESIGN.md](./DESIGN.md)。
-
----
-
-## 与 `dsh-genui` 的关系
-
-两者在围栏层可以技术共存，但同时启用会向系统提示词注入两套 DSL 说明，容易造成模型混淆，建议按需二选一。本插件强调封闭可校验契约、同轮/回合末自修、原生插槽无侵入接入以及主包轻量 + Mermaid 懒加载架构。

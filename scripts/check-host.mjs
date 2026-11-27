@@ -20,6 +20,21 @@ import {
   buildPluginConfigOps,
   validatePluginConfigDraft,
 } from '../renderers/settings.js';
+import {
+  ComposerGenuiControls,
+  ReplyQueueDock,
+  clearAllSessionQueues,
+  clearSessionQueue,
+  enqueueReply,
+  formatQueuedReplies,
+  readSessionQueue,
+  removeQueuedReply,
+} from '../renderers/collector.js';
+import {
+  GenuiGalleryContent,
+  closeGenuiGallery,
+  openGenuiGallery,
+} from '../renderers/gallery-panel.js';
 
 class Component {
   constructor(props) {
@@ -35,6 +50,12 @@ globalThis.DSL = DSL;
 globalThis.MermaidDiagram = MermaidDiagram;
 globalThis.setMermaidThemeHint = setMermaidThemeHint;
 globalThis.PluginConfigPage = PluginConfigPage;
+globalThis.ReplyQueueDock = ReplyQueueDock;
+globalThis.ComposerGenuiControls = ComposerGenuiControls;
+globalThis.clearAllSessionQueues = clearAllSessionQueues;
+globalThis.enqueueReply = enqueueReply;
+globalThis.closeGenuiGallery = closeGenuiGallery;
+globalThis.openGenuiGallery = openGenuiGallery;
 
 const { ClientPlugin, GuiCard, RenderUiRow, WarningsPanel, clearCardSession, readCardState, writeCardState } = await import('../client.source.js');
 
@@ -217,8 +238,8 @@ test('host apply registers prompt tool routes config injection and one repair fo
   assert.deepEqual(health, {
     version: 1,
     promptMode: 'standard',
-    blocks: 14,
-    gallery: 7,
+    blocks: 91,
+    gallery: 8,
     maxBlocks: 24,
     maxCardBytes: 262144,
   });
@@ -276,14 +297,18 @@ test('client registrations use effects, scope json fallback, cap mermaid size, a
   };
   ClientPlugin.apply(ctx);
   assert.equal(detectMermaidTheme(), 'dark');
-  assert.equal(registrations.length, 3);
+  assert.equal(registrations.length, 5);
   assert.equal(registrations[0].definition.name, 'conversation.chat.markdown.fence');
   assert.equal(registrations[0].definition.key, undefined);
   assert.equal(registrations[1].definition.name, 'tool.call.toolview');
   assert.equal(registrations[1].definition.key, 'render_ui');
   assert.equal(registrations[2].definition.name, 'plugins.row.config');
   assert.equal(registrations[2].definition.key, '@local/dsh-genui-gallery#genui-gallery');
-  assert.equal(effects.length, 8);
+  assert.equal(registrations[3].definition.name, 'conversation.input.dock');
+  assert.equal(registrations[3].definition.id, 'genui-gallery/reply-queue');
+  assert.equal(registrations[4].definition.name, 'conversation.input.left');
+  assert.equal(registrations[4].definition.id, 'genui-gallery/composer-tools');
+  assert.equal(effects.length, 10);
   assert.equal(typeof PluginConfigPage({ view: 'summary' }), 'string');
   assert.deepEqual(Object.keys(validatePluginConfigDraft({
     promptMode: 'bad',
@@ -353,10 +378,31 @@ test('client registrations use effects, scope json fallback, cap mermaid size, a
   assert.equal(mixed[5], secondCode);
   assert.equal(mixed[6].value, 'after');
   writeCardState('effect-session::card:stable', 'value', 'effect-session::');
+  enqueueReply('effect-session', { kind: 'comment', label: '步骤 1', text: '先做快照' });
+  assert.equal(readSessionQueue('effect-session').length, 1);
   events.get('connection/reset')();
   assert.equal(readCardState('effect-session::card:stable', null), null);
+  assert.equal(readSessionQueue('effect-session').length, 0);
   for (const dispose of effects) dispose();
   assert.equal(detectMermaidTheme(), 'light');
+});
+
+test('reply queue collects multi-item choices, comments, and Other text and formats cleanly', () => {
+  clearSessionQueue('q-session');
+  const first = enqueueReply('q-session', { kind: 'choice', label: '方案', text: '原地灰度升级' });
+  enqueueReply('q-session', { kind: 'comment', label: '步骤 2', text: '放量间隔改成 15 分钟' });
+  enqueueReply('q-session', { kind: 'other', text: '需提前通知值班 SRE' });
+  const queued = readSessionQueue('q-session');
+  assert.equal(queued.length, 3);
+  const formatted = formatQueuedReplies(queued);
+  assert.ok(formatted.includes('[方案] 原地灰度升级'));
+  assert.ok(formatted.includes('[批注 · 步骤 2] 放量间隔改成 15 分钟'));
+  assert.ok(formatted.includes('[补充说明] 需提前通知值班 SRE'));
+  removeQueuedReply('q-session', first.id);
+  assert.equal(readSessionQueue('q-session').length, 2);
+  clearSessionQueue('q-session');
+  assert.equal(readSessionQueue('q-session').length, 0);
+  assert.equal(typeof GenuiGalleryContent, 'function');
 });
 
 test('mermaid sanitizer blocks directive injection, CSS escapes/functions, SMIL, and external attributes', async () => {

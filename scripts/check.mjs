@@ -2,16 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import schema from '../dsl.schema.json' with { type: 'json' };
+import { BLOCK_CATALOG_ENTRIES, BLOCK_GROUPS, buildDslSchema, canonicalizeBlockType } from '../lib/catalog-spec.js';
 import {
+  CORE_PROMPT_BLOCKS,
   DEFAULT_MAX_CARD_BYTES,
   DSL_VERSION,
+  evaluateFormula,
   galleryCards,
   getBlockCatalog,
+  getBlockExample,
   getSpec,
+  interpolateTemplate,
   normalizeCard,
   parseCard,
   parseCardStream,
   promptText,
+  safeEvaluateFormula,
   validateCard,
   validateCardInput,
   validateSchemaValue,
@@ -19,22 +25,7 @@ import {
 import { createRepairLedger, extractClosedGuiFences, planTurnRepair } from '../lib/repair.js';
 import { getChartYDomain, niceScale, niceTicks } from '../renderers/chart.js';
 
-const examples = {
-  text: { type: 'text', text: 'Hello' },
-  callout: { type: 'callout', title: 'Note', text: 'Read this', tone: 'info' },
-  stats: { type: 'stats', items: [{ label: 'Count', value: 2 }, { label: 'Rate', value: '50%' }] },
-  kv: { type: 'kv', items: [{ k: 'Name', v: 'DSH' }] },
-  list: { type: 'list', ordered: true, items: ['One', { text: 'Two', hint: 'Hint' }] },
-  chart: { type: 'chart', variant: 'line', series: [{ name: 'A', points: [{ x: 0, y: -1 }, { x: 1, y: 2 }] }] },
-  table: { type: 'table', columns: [{ key: 'name', title: 'Name' }], rows: [{ name: 'A' }] },
-  form: { type: 'form', fields: [{ key: 'name', label: 'Name', kind: 'text' }], submitPrompt: 'Use these values:' },
-  buttons: { type: 'buttons', items: [{ label: 'Go', prompt: 'Choose Go and explain why.' }] },
-  progress: { type: 'progress', items: [{ label: 'Done', value: 40, max: 100 }] },
-  timeline: { type: 'timeline', items: [{ label: 'Started', at: 'Today' }] },
-  divider: { type: 'divider', label: 'Section' },
-  code: { type: 'code', language: 'json', text: '{"ok":true}' },
-  mermaid: { type: 'mermaid', code: 'flowchart LR\n  A[Start] --> B[End]', caption: 'Flow' },
-};
+const examples = Object.fromEntries(BLOCK_CATALOG_ENTRIES.map((entry) => [entry.type, entry.example]));
 
 function card(block, extra = {}) {
   return { version: 1, blocks: [block], ...extra };
@@ -50,29 +41,33 @@ function feed(code, options = {}) {
   return result;
 }
 
-test('schema is a version 1 contract with the closed 14-block catalog', () => {
+test('schema is a version 1 contract with the complete 91-block 10-group catalog', () => {
   assert.equal(schema.$schema, 'https://json-schema.org/draft/2020-12/schema');
   assert.equal(schema.properties.version.const, DSL_VERSION);
-  assert.equal(schema.$defs.block.oneOf.length, 14);
-  assert.equal(getBlockCatalog().length, 14);
-  assert.equal(getSpec().blockCount, 14);
+  assert.deepEqual(schema, buildDslSchema());
+  assert.equal(BLOCK_GROUPS.length, 10);
+  assert.equal(schema.$defs.block.oneOf.length, 91);
+  assert.equal(getBlockCatalog().length, 91);
+  assert.equal(getSpec().blockCount, 91);
   assert.deepEqual(getBlockCatalog().map((block) => block.type).sort(), Object.keys(examples).sort());
   for (const block of getBlockCatalog()) {
     const definition = schema.$defs[block.type];
+    assert.ok(BLOCK_GROUPS.includes(block.group), block.type);
     assert.deepEqual(block.required, definition.required.filter((field) => field !== 'type'));
     assert.deepEqual(block.fields.map((field) => field.name), Object.keys(definition.properties).filter((field) => field !== 'type'));
+    assert.ok(getBlockExample(block.type), `missing example for ${block.type}`);
   }
 });
 
-test('all seven gallery cards validate without errors', () => {
-  assert.equal(galleryCards.length, 7);
+test('all eight gallery cards validate without errors', () => {
+  assert.equal(galleryCards.length, 8);
   for (const example of galleryCards) {
     const result = validateCard(example);
     assert.equal(result.ok, true, `${example.id}: ${JSON.stringify(result.errors)}`);
     assert.equal(result.blockCount, example.blocks.length);
   }
   const diskCards = fs.readdirSync(new URL('../gallery/', import.meta.url)).filter((file) => file.endsWith('.json')).map((file) => JSON.parse(fs.readFileSync(new URL(`../gallery/${file}`, import.meta.url), 'utf8')));
-  assert.equal(diskCards.length, 7);
+  assert.equal(diskCards.length, 8);
 });
 
 test('chart ticks use 4-6 nice values and stacked domains include totals', () => {
@@ -94,16 +89,74 @@ test('chart ticks use 4-6 nice values and stacked domains include totals', () =>
   assert.equal(domain.dataMax, 10.8);
 });
 
-test('every block has a positive and negative schema case', () => {
+test('every one of the 91 blocks has a positive and negative schema case', () => {
   for (const [type, block] of Object.entries(examples)) {
-    assert.equal(validateCard(card(block)).ok, true, type);
+    const positive = validateCard(card(block));
+    assert.equal(positive.ok, true, `${type}: ${JSON.stringify(positive.errors)}`);
     const invalid = structuredClone(block);
-    if (type === 'divider') invalid.unknown = true;
-    else delete invalid[schema.$defs[type].required.find((field) => field !== 'type')];
+    const firstRequired = schema.$defs[type].required.find((field) => field !== 'type');
+    if (!firstRequired) invalid.unknownField = true;
+    else delete invalid[firstRequired];
     const result = validateCard(card(invalid));
     assert.equal(result.ok, false, type);
     assert.ok(result.errors.length > 0, type);
   }
+});
+
+test('PascalCase Paseo aliases normalize recursively and nesting depth > 6 is rejected', () => {
+  assert.equal(canonicalizeBlockType('KeyValue'), 'kv');
+  assert.equal(canonicalizeBlockType('OptionCards'), 'option_cards');
+  assert.equal(canonicalizeBlockType('StackTrace'), 'stack_trace');
+  assert.equal(canonicalizeBlockType('PullRequest'), 'pull_request');
+  assert.equal(canonicalizeBlockType('CalendarHeatmap'), 'calendar_heatmap');
+  const aliasCard = parseCard({
+    version: 1,
+    blocks: [{
+      type: 'Card',
+      title: '外层',
+      blocks: [{ type: 'KeyValue', items: [{ k: 'Engine', v: 'DSH' }] }],
+    }],
+  });
+  assert.equal(aliasCard.ok, true);
+  assert.equal(aliasCard.card.blocks[0].type, 'card');
+  assert.equal(aliasCard.card.blocks[0].blocks[0].type, 'kv');
+  assert.equal(validateCard(aliasCard.card).ok, true);
+
+  let nested = { type: 'text', text: 'deep' };
+  for (let i = 0; i < 6; i += 1) nested = { type: 'stack', blocks: [nested] };
+  const tooDeep = validateCard(card(nested));
+  assert.equal(tooDeep.ok, false);
+  assert.ok(tooDeep.errors.some((e) => /maximum depth/.test(e.message)));
+});
+
+test('safe formula engine evaluates expressions, interpolates templates, and blocks unsafe access', () => {
+  const vars = { seats: 10, price: 29, ha: true, plan: 'Pro', nested: { tax: 0.1 } };
+  assert.equal(evaluateFormula('seats * price * (ha ? 1.5 : 1)', vars), 435);
+  assert.equal(evaluateFormula("plan == 'Pro' ? round(seats * 2.55, 1) : 0", vars), 25.5);
+  assert.equal(evaluateFormula('clamp(150, 0, 100) + min(4, 2, 9) + max(1, 5)', vars), 107);
+  assert.equal(evaluateFormula('sum(1, 2, 3, 4) / avg(2, 4)', vars), 10 / 3);
+  assert.equal(evaluateFormula('pct(0.256, 1)', vars), '25.6%');
+  assert.equal(evaluateFormula('fmt(12345.6, 0)', vars), '12,346');
+  assert.equal(evaluateFormula('nested.tax * 100', vars), 10);
+  assert.equal(evaluateFormula('constructor', vars), undefined);
+  assert.equal(evaluateFormula('__proto__', vars), undefined);
+  assert.throws(() => evaluateFormula('eval("1+1")', vars), /Unknown formula function/);
+  assert.throws(() => evaluateFormula('1 + ; 2', vars), /Unexpected token/);
+  assert.equal(safeEvaluateFormula('badFn(1)', vars, 'N/A'), 'N/A');
+  assert.equal(interpolateTemplate('费用 $${seats * price} ({{plan}})', vars), '费用 $290 (Pro)');
+
+  const badComputed = validateCard({
+    version: 1,
+    state: { a: 1 },
+    computed: { x: 'eval(a)' },
+    blocks: [{ type: 'text', text: 'hi' }],
+  });
+  assert.equal(badComputed.ok, false);
+  assert.ok(badComputed.errors.some((e) => e.path === '.computed.x'));
+
+  const badSlider = validateCard(card({ type: 'slider', label: 'Bad', min: 10, max: 5 }));
+  assert.equal(badSlider.ok, false);
+  assert.ok(badSlider.errors.some((e) => e.path === '.blocks[0].min'));
 });
 
 test('unknown fields, missing fields, wrong types and enum values have precise paths', () => {
@@ -116,7 +169,7 @@ test('unknown fields, missing fields, wrong types and enum values have precise p
 
   const tableExtra = validateCard(card({ ...examples.table, title: '表格', interactive: true }));
   assert.ok(tableExtra.errors.some((error) => error.path === '.blocks[0].title'
-    && /Allowed fields for table: type, columns, rows, sortable, caption, maxRows\./.test(error.message)));
+    && /Allowed fields for table: type, columns, rows, sortable, commentable, caption, maxRows\./.test(error.message)));
   assert.ok(tableExtra.errors.some((error) => error.path === '.blocks[0].interactive'));
 
   const wrongType = validateCard(card({ type: 'chart', variant: 'line', series: [{ name: 'A', points: [{ x: 0, y: 'n/a' }] }] }));
@@ -125,7 +178,7 @@ test('unknown fields, missing fields, wrong types and enum values have precise p
   const enumError = validateCard(card({ type: 'callout', text: 'x', tone: 'purple' }));
   assert.ok(enumError.errors.some((error) => error.path === '.blocks[0].tone'));
 
-  const unknownType = validateCard(card({ type: 'image', src: 'x' }));
+  const unknownType = validateCard(card({ type: 'nonexistent_widget', src: 'x' }));
   assert.ok(unknownType.errors.some((error) => error.path === '.blocks[0].type' && /Unknown block type/.test(error.message)));
 
   const missingType = validateCard(card({ text: 'x' }));
@@ -269,21 +322,26 @@ test('prompt modes and machine-readable spec stay aligned with the schema', () =
     assert.ok(text.includes('4096'));
   }
   const standard = promptText('standard');
+  for (const type of CORE_PROMPT_BLOCKS) {
+    assert.ok(standard.includes(`- ${type}:`), type);
+  }
   for (const block of getBlockCatalog()) {
-    assert.ok(standard.includes(`- ${block.type}:`), block.type);
-    for (const field of block.fields) assert.ok(standard.includes(`${field.name}`), `${block.type}.${field.name}`);
+    assert.ok(standard.includes(block.type), `standard catalog should list ${block.type}`);
   }
   const mini = promptText('mini');
   assert.equal(mini.match(/^\d+\. /gm).length, 6);
   const plus = promptText('plus');
+  for (const block of getBlockCatalog()) {
+    assert.ok(plus.includes(`- ${block.type}:`), block.type);
+  }
   const gallerySection = plus.split('## Gallery examples\n')[1].split('\n\n## Stable card ids')[0];
   const exampleLines = gallerySection.split('\n');
-  assert.equal(exampleLines.length, 7);
+  assert.equal(exampleLines.length, 8);
   for (const [index, example] of galleryCards.entries()) {
     assert.equal(exampleLines[index], `- ${example.id}: ${JSON.stringify(example)}`);
   }
   const spec = getSpec({ maxBlocks: 5, maxCardBytes: 2048 });
-  assert.deepEqual(spec.limits, { maxBlocks: 5, maxCardBytes: 2048 });
+  assert.deepEqual(spec.limits, { maxBlocks: 5, maxCardBytes: 2048, maxNestingDepth: 6 });
   assert.equal(validateSchemaValue(card(examples.text)).length, 0);
 });
 
@@ -366,7 +424,7 @@ test('repair moves form identity from the block to the card object', () => {
   const invalid = `\`\`\`gui\n${JSON.stringify(invalidCard)}\n\`\`\``;
   const plan = planTurnRepair(repairSnapshot({ texts: [invalid] }), 2);
   assert.match(plan.prompt, /fence 1 \.blocks\[0\]\.id/);
-  assert.match(plan.prompt, /Allowed fields for form: type, fields, submitLabel, submitPrompt, mode\./);
+  assert.match(plan.prompt, /Allowed fields for form: type, fields, computed, submitLabel, submitPrompt, mode\./);
   const corrected = structuredClone(invalidCard);
   delete corrected.blocks[0].id;
   assert.equal(validateCard(corrected).ok, true);

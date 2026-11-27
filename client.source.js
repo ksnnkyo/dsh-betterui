@@ -147,6 +147,18 @@ class GuiErrorBoundary extends React.Component {
 
 const emptyUseInput = (selector) => selector(null);
 
+function computeCardVars(card, localVars) {
+  const merged = { ...(card.state || {}), ...(localVars || {}) };
+  if (card.computed && typeof card.computed === 'object' && typeof FORMULA !== 'undefined') {
+    for (const [key, expr] of Object.entries(card.computed)) {
+      if (typeof expr === 'string') {
+        merged[key] = FORMULA.safeEvaluateFormula(expr, merged, '');
+      }
+    }
+  }
+  return merged;
+}
+
 function CardView({ card, warnings, props }) {
   const h = React.createElement;
   const useInput = props.useInput || emptyUseInput;
@@ -157,7 +169,25 @@ function CardView({ card, warnings, props }) {
   const disabledReason = phase !== 'plain'
     ? '输入框正在提交，请稍后重试'
     : typeof props.inputActions?.insertText !== 'function' ? '当前宿主未提供输入框操作' : '';
-  const runAction = (text, mode) => {
+  const stateKey = cardStateKey(props, card);
+  const [localVars, setLocalVars] = useCardState('__vars__', card.state || {}, stateKey);
+  const cardVars = computeCardVars(card, localVars);
+  const setCardVar = (key, value) => {
+    setLocalVars((current) => ({ ...(current || {}), [key]: value }));
+  };
+  const evalExpr = (expr) => (typeof FORMULA !== 'undefined' ? FORMULA.safeEvaluateFormula(expr, cardVars, '') : '');
+  const interpolate = (text) => (typeof FORMULA !== 'undefined' ? FORMULA.interpolateTemplate(text, cardVars) : String(text ?? ''));
+  const runAction = (text, mode, meta = {}) => {
+    if (mode === 'queue' && typeof enqueueReply === 'function') {
+      enqueueReply(props.sessionId, {
+        kind: meta.kind || 'choice',
+        label: meta.label || '',
+        source: card.id || card.title || 'card',
+        text,
+      });
+      setFeedback('已加入待发送回复队列');
+      return;
+    }
     if (disabled) return;
     const actions = props.inputActions;
     const canSend = mode === 'send' && composerIsEmpty(inputState);
@@ -171,37 +201,49 @@ function CardView({ card, warnings, props }) {
     else if (mode === 'send') setFeedback('已有未发送内容，已改为回填草稿');
     else setFeedback('已回填到输入框');
   };
-  const stateKey = cardStateKey(props, card);
-  const ctx = {
+  const baseCtx = {
     sessionId: props.sessionId,
     stateKey,
     disabled,
     disabledReason,
     runAction,
+    cardVars,
+    setCardVar,
+    evalExpr,
+    interpolate,
   };
-  return h('article', { className: 'dsh-genui-card', 'data-card-id': card.id || undefined },
-    card.title || card.subtitle ? h('header', { className: 'dsh-genui-header' },
-      card.title ? h('h3', { className: 'dsh-genui-title' }, card.title) : null,
-      card.subtitle ? h('div', { className: 'dsh-genui-subtitle' }, card.subtitle) : null) : null,
-    h(WarningsPanel, { warnings }),
-    h('div', { className: 'dsh-genui-blocks' }, card.blocks.map((block, index) => {
+  const renderBlocks = (blocks, scopePrefix = 'root', depth = 1) => {
+    if (depth > (DSL.MAX_NESTING_DEPTH || 6)) {
+      return [h('div', { key: `${scopePrefix}-depth`, className: 'dsh-genui-disabled-reason' }, '组件嵌套超过最大深度限制（6 层）')];
+    }
+    return (blocks || []).map((block, index) => {
       const Renderer = blockRenderers[block.type];
       if (!Renderer) return null;
+      const scope = `${scopePrefix}:${block.type}:${index}`;
       const blockCtx = {
-        ...ctx,
-        useCardState: (name, initial) => useCardState(`${block.type}:${index}:${name}`, initial, stateKey),
+        ...baseCtx,
+        useCardState: (name, initial) => useCardState(`${scope}:${name}`, initial, stateKey),
+        renderBlocks: (nested, childScope = 'child') => renderBlocks(nested, `${scope}:${childScope}`, depth + 1),
       };
-      const node = h(Renderer, { key: index, block, ctx: blockCtx });
-      if (block.type === 'mermaid') {
+      const node = h(Renderer, { key: `${scope}`, block, ctx: blockCtx });
+      if (block.type === 'mermaid' || (block.type === 'diagram' && block.mermaid)) {
+        const diagramCode = block.type === 'mermaid' ? block.code : block.mermaid;
         return h(GuiErrorBoundary, {
-          key: index,
-          code: block.code,
-          resetKey: `${stateKey || 'card'}:mermaid:${index}:${block.code}`,
+          key: `${scope}`,
+          code: diagramCode,
+          resetKey: `${stateKey || 'card'}:${scope}:${diagramCode}`,
         }, node);
       }
       return node;
-    })),
-    card.caption ? h('div', { className: 'dsh-genui-caption' }, card.caption) : null,
+    });
+  };
+  return h('article', { className: 'dsh-genui-card', 'data-card-id': card.id || undefined },
+    card.title || card.subtitle ? h('header', { className: 'dsh-genui-header' },
+      card.title ? h('h3', { className: 'dsh-genui-title' }, interpolate(card.title)) : null,
+      card.subtitle ? h('div', { className: 'dsh-genui-subtitle' }, interpolate(card.subtitle)) : null) : null,
+    h(WarningsPanel, { warnings }),
+    h('div', { className: 'dsh-genui-blocks' }, renderBlocks(card.blocks, 'root', 1)),
+    card.caption ? h('div', { className: 'dsh-genui-caption' }, interpolate(card.caption)) : null,
     feedback ? h('div', { className: 'dsh-genui-feedback', role: 'status' }, feedback) : null);
 }
 
@@ -376,7 +418,11 @@ export const ClientPlugin = {
   inject: ['slots'],
   apply(ctx) {
     ctx.effect(() => ensureStyles());
-    ctx.effect(() => () => clearAllCardStates());
+    ctx.effect(() => () => {
+      clearAllCardStates();
+      if (typeof clearAllSessionQueues === 'function') clearAllSessionQueues();
+      if (typeof closeGenuiGallery === 'function') closeGenuiGallery();
+    });
     ctx.effect(() => ctx.slots.inject('conversation.chat.markdown.fence', () => ctx.slots.register({
       name: 'conversation.chat.markdown.fence',
       id: 'genui-gallery/card',
@@ -396,6 +442,22 @@ export const ClientPlugin = {
         key: '@local/dsh-genui-gallery#genui-gallery',
       }, (props) => React.createElement(PluginConfigPage, props))));
     }
+    if (typeof ReplyQueueDock === 'function') {
+      ctx.effect(() => ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
+        name: 'conversation.input.dock',
+        id: 'genui-gallery/reply-queue',
+        order: 0,
+        inject: (sessionId) => ({ sessionId }),
+      }, (props) => React.createElement(ReplyQueueDock, { ...props, config: runtimeConfig }))));
+    }
+    if (typeof ComposerGenuiControls === 'function') {
+      ctx.effect(() => ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
+        name: 'conversation.input.left',
+        id: 'genui-gallery/composer-tools',
+        order: 20,
+        inject: (sessionId) => ({ sessionId }),
+      }, (props) => React.createElement(ComposerGenuiControls, { ...props, config: runtimeConfig }))));
+    }
     const initialScheme = ctx.get?.('theme')?.getTheme?.()?.active?.colorScheme ?? ctx.theme?.getTheme?.()?.active?.colorScheme;
     if ((initialScheme === 'dark' || initialScheme === 'light') && typeof setMermaidThemeHint === 'function') {
       setMermaidThemeHint(initialScheme);
@@ -404,7 +466,10 @@ export const ClientPlugin = {
       if (typeof setMermaidThemeHint === 'function') setMermaidThemeHint(null);
     });
     if (typeof ctx.on === 'function') {
-      ctx.effect(() => ctx.on('connection/reset', () => clearAllCardStates()));
+      ctx.effect(() => ctx.on('connection/reset', () => {
+        clearAllCardStates();
+        if (typeof clearAllSessionQueues === 'function') clearAllSessionQueues();
+      }));
       ctx.effect(() => ctx.on('theme/change', (snapshot) => {
         const scheme = snapshot?.active?.colorScheme;
         if ((scheme === 'dark' || scheme === 'light') && typeof setMermaidThemeHint === 'function') {

@@ -7,30 +7,66 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const read = (relative) => fs.readFile(path.join(root, relative), 'utf8');
 
 function exportedNames(source) {
-  return [...source.matchAll(/\bexport\s+(?:const|let|function|class)\s+(\w+)/g)].map((match) => match[1]);
+  const decls = [...source.matchAll(/^export\s+(?:const|let|function|class)\s+(\w+)/gm)].map((match) => match[1]);
+  const reexports = [...source.matchAll(/^export\s*\{([^}]+)\}\s*;/gm)]
+    .flatMap((match) => match[1].split(',').map((part) => part.trim().split(/\s+as\s+/).pop().trim()).filter(Boolean));
+  return [...new Set([...decls, ...reexports])];
 }
 
 function stripExports(source) {
-  return source.replace(/\bexport\s+(?=(?:const|let|function|class)\b)/g, '');
+  return source
+    .replace(/^export\s*\{[^}]+\}\s*;/gm, '')
+    .replace(/^export\s+(?=(?:const|let|function|class)\b)/gm, '');
+}
+
+async function inlineSimpleModule(relativePath, varName) {
+  const source = await read(relativePath);
+  const names = exportedNames(source);
+  if (/\bimport\s/.test(source)) throw new Error(`${relativePath} contains an unsupported import`);
+  return `const ${varName} = (() => {\n${stripExports(source)}\nreturn { ${names.join(', ')} };\n})();`;
 }
 
 async function inlineDsl() {
   const source = await read('lib/dsl.js');
   const names = exportedNames(source);
-  const imports = [...source.matchAll(/import\s+(\w+)\s+from\s+'([^']+\.json)'\s+with\s*\{\s*type:\s*'json'\s*\};/g)];
-  const replacements = await Promise.all(imports.map(async (match) => {
+  const jsonImports = [...source.matchAll(/import\s+(\w+)\s+from\s+'([^']+\.json)'\s+with\s*\{\s*type:\s*'json'\s*\};/g)];
+  const replacements = await Promise.all(jsonImports.map(async (match) => {
     const jsonPath = fileURLToPath(new URL(match[2], pathToFileURL(path.join(root, 'lib/dsl.js'))));
     const value = JSON.parse(await fs.readFile(jsonPath, 'utf8'));
     return [match[0], `const ${match[1]} = ${JSON.stringify(value)};`];
   }));
   let body = source;
   for (const [from, to] of replacements) body = body.replace(from, to);
+  body = body.replace(/import\s*\{([^}]+)\}\s*from\s*'\.\/catalog-spec\.js';/g, 'const {$1} = CATALOG_SPEC;');
+  body = body.replace(/import\s*\{([^}]+)\}\s*from\s*'\.\/formula\.js';/g, 'const {$1} = FORMULA;');
   if (/\bimport\s/.test(body)) throw new Error('lib/dsl.js contains an unsupported import');
   return `const DSL = (() => {\n${stripExports(body)}\nreturn { ${names.join(', ')} };\n})();`;
 }
 
-const rendererFiles = ['primitives.js', 'chart.js', 'table.js', 'form.js', 'mermaid.js', 'settings.js', 'index.js'];
+const rendererFiles = [
+  'collector.js',
+  'primitives.js',
+  'chart.js',
+  'table.js',
+  'form.js',
+  'mermaid.js',
+  'layout.js',
+  'content.js',
+  'data.js',
+  'media.js',
+  'inputs.js',
+  'widgets.js',
+  'project.js',
+  'dev.js',
+  'manage.js',
+  'evidence.js',
+  'gallery-panel.js',
+  'settings.js',
+  'index.js',
+];
 const renderers = (await Promise.all(rendererFiles.map((file) => read(`renderers/${file}`)))).map(stripExports).join('\n\n');
+const formulaMod = await inlineSimpleModule('lib/formula.js', 'FORMULA');
+const catalogMod = await inlineSimpleModule('lib/catalog-spec.js', 'CATALOG_SPEC');
 const dsl = await inlineDsl();
 const styles = JSON.stringify(await read('styles.css'));
 const client = stripExports(await read('client.source.js'))
@@ -69,13 +105,34 @@ const output = `window.__ModuleLoader__.load({
   id: '@local/dsh-genui-gallery',
   factory(require) {
     const React = require('react');
+    let ReactDOM = null;
+    try { ReactDOM = require('react-dom'); } catch {}
+${formulaMod}
+
+${catalogMod}
+
 ${dsl}
 
 ${renderers}
 
     setMermaidLoader(typeof require.async === 'function' ? () => require.async('./client.mermaid.js') : null);
 ${client}
-    return { ...ClientPlugin, GuiCard, RenderUiRow, MermaidDiagram, PluginConfigPage, clearCardSession, clearAllCardStates };
+    return {
+      ...ClientPlugin,
+      GuiCard,
+      RenderUiRow,
+      MermaidDiagram,
+      PluginConfigPage,
+      ReplyQueueDock,
+      ComposerGenuiControls,
+      GenuiGalleryContent,
+      openGenuiGallery,
+      closeGenuiGallery,
+      enqueueReply,
+      clearCardSession,
+      clearAllCardStates,
+      clearAllSessionQueues,
+    };
   },
 });
 `;
@@ -170,19 +227,23 @@ plugin.apply({
   },
   on: () => () => {},
 });
-if (registrations.length !== 3
+if (registrations.length !== 5
   || registrations[0].definition.name !== 'conversation.chat.markdown.fence'
   || registrations[0].definition.key !== undefined
   || registrations[1].definition.name !== 'tool.call.toolview'
   || registrations[1].definition.key !== 'render_ui'
   || registrations[2].definition.name !== 'plugins.row.config'
-  || registrations[2].definition.key !== '@local/dsh-genui-gallery#genui-gallery') {
+  || registrations[2].definition.key !== '@local/dsh-genui-gallery#genui-gallery'
+  || registrations[3].definition.name !== 'conversation.input.dock'
+  || registrations[3].definition.id !== 'genui-gallery/reply-queue'
+  || registrations[4].definition.name !== 'conversation.input.left'
+  || registrations[4].definition.id !== 'genui-gallery/composer-tools') {
   throw new Error('client slot registration smoke test failed');
 }
-for (const { definition } of registrations.slice(0, 2)) {
+for (const { definition } of [registrations[0], registrations[1], registrations[3], registrations[4]]) {
   const injected = definition.inject('session-smoke');
   if (injected?.sessionId !== 'session-smoke') throw new Error('client session injection smoke test failed');
 }
-if (effects.length !== 8) throw new Error('client effect registration smoke test failed');
+if (effects.length !== 10) throw new Error('client effect registration smoke test failed');
 for (const dispose of effects) dispose();
 process.stdout.write(`Built client.js (${Buffer.byteLength(output)} bytes) + client.mermaid.js (${Buffer.byteLength(mermaidChunk)} bytes)\n`);
