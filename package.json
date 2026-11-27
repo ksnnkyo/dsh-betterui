@@ -1,0 +1,51 @@
+{
+  "name": "@local/dsh-genui-gallery",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A validated, interactive GenUI card gallery for DeepSeek Harness.",
+  "type": "module",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./client.js",
+    "./dsl.schema.json": "./dsl.schema.json",
+    "./gallery/*.json": "./gallery/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "client.js",
+    "cordis.patch.yml",
+    "dsl.schema.json",
+    "gallery",
+    "renderers",
+    "styles.css",
+    "README.md"
+  ],
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.3.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node --test scripts/check.mjs scripts/check-host.mjs && node --check lib/dsl.js && node --check lib/repair.js && node --check lib/index.js && node --check client.source.js && node --check scripts/build.mjs",
+    "verify": "npm run check && npm run build && node --check client.js"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "~3.19.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-llm": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.5"
+  }
+}

@@ -1,0 +1,15 @@
+export const blockRenderers = {
+  text: TextRenderer,
+  callout: CalloutRenderer,
+  stats: StatsRenderer,
+  kv: KvRenderer,
+  list: ListRenderer,
+  chart: ChartRenderer,
+  table: TableRenderer,
+  form: FormRenderer,
+  buttons: ButtonsRenderer,
+  progress: ProgressRenderer,
+  timeline: TimelineRenderer,
+  divider: DividerRenderer,
+  code: CodeRenderer,
+};

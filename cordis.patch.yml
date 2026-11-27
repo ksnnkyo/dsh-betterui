@@ -1,0 +1,3 @@
+- insert:
+    - id: genui-gallery
+      name: '@local/dsh-genui-gallery'

@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "gallery-project",
+  "title": "迁移进度",
+  "blocks": [
+    {
+      "type": "progress",
+      "showValue": true,
+      "items": [
+        { "label": "资产盘点", "value": 100, "max": 100, "tone": "success" },
+        { "label": "数据迁移", "value": 68, "max": 100, "tone": "info" },
+        { "label": "联调验证", "value": 35, "max": 100, "tone": "warn" },
+        { "label": "上线准备", "value": 12, "max": 100 }
+      ]
+    },
+    {
+      "type": "timeline",
+      "items": [
+        { "label": "项目启动", "at": "11 月 2 日", "text": "确认范围与负责人", "tone": "success" },
+        { "label": "首次迁移", "at": "11 月 12 日", "text": "完成 68% 数据搬迁", "tone": "info" },
+        { "label": "全量验证", "at": "11 月 20 日", "text": "校验一致性与性能", "tone": "warn" },
+        { "label": "正式上线", "at": "11 月 27 日", "text": "切换流量并观察" }
+      ]
+    },
+    {
+      "type": "list",
+      "ordered": true,
+      "items": [
+        { "text": "确认回滚责任人", "hint": "发布负责人" },
+        { "text": "完成压测基线", "hint": "性能小组" },
+        { "text": "通知业务方停机窗口" }
+      ]
+    }
+  ]
+}

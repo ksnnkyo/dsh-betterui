@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "gallery-reference",
+  "title": "本地运行配置",
+  "blocks": [
+    {
+      "type": "text",
+      "text": "以下配置适用于开发环境。生产环境请通过密钥管理服务注入凭据。",
+      "tone": "neutral",
+      "strong": true
+    },
+    { "type": "divider", "label": "配置示例" },
+    {
+      "type": "code",
+      "language": "json",
+      "caption": "config.json",
+      "text": "{\n  \"profile\": \"desktop\",\n  \"port\": 5173,\n  \"charts\": true\n}"
+    },
+    {
+      "type": "callout",
+      "title": "安全提示",
+      "text": "不要把访问令牌提交到版本库。",
+      "tone": "warn"
+    }
+  ],
+  "caption": "代码仅作为纯文本展示。"
+}

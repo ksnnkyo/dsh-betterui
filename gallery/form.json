@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "gallery-form",
+  "title": "生成部署方案",
+  "subtitle": "填写后回填到输入框，不会直接发送",
+  "blocks": [
+    {
+      "type": "form",
+      "mode": "draft",
+      "submitLabel": "生成方案",
+      "submitPrompt": "请根据以下参数生成一套可执行的部署方案，包含 prerequisites、steps、verification 和 rollback：",
+      "fields": [
+        { "key": "name", "label": "项目名称", "kind": "text", "value": "dsh-my-plugin" },
+        { "key": "profile", "label": "运行环境", "kind": "select", "options": ["desktop", "server", "edge"], "value": "desktop" },
+        { "key": "port", "label": "端口", "kind": "number", "value": 5173 },
+        { "key": "charts", "label": "启用图表", "kind": "checkbox", "value": true },
+        { "key": "release", "label": "发布日期", "kind": "date", "value": "2026-11-27" },
+        { "key": "notes", "label": "补充说明", "kind": "textarea", "value": "需要兼容 Node 24。" }
+      ]
+    },
+    {
+      "type": "table",
+      "columns": [
+        { "key": "item", "title": "检查项" },
+        { "key": "status", "title": "状态" }
+      ],
+      "rows": [
+        { "item": "备份数据库", "status": "pending" },
+        { "item": "准备回滚镜像", "status": "ready" }
+      ],
+      "caption": "示例检查清单"
+    }
+  ]
+}

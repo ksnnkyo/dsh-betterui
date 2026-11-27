@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "gallery-charts",
+  "title": "图表边界示例",
+  "subtitle": "折线、面积、柱状和散点",
+  "blocks": [
+    {
+      "type": "chart",
+      "variant": "line",
+      "smooth": true,
+      "series": [
+        { "name": "本周", "points": [{ "x": 0, "y": -2 }, { "x": 1, "y": 0 }, { "x": 2, "y": 4 }, { "x": 3, "y": 2 }] },
+        { "name": "上周", "points": [{ "x": 0, "y": -1 }, { "x": 1, "y": 1 }, { "x": 2, "y": 2 }, { "x": 3, "y": 5 }] }
+      ]
+    },
+    {
+      "type": "chart",
+      "variant": "bar",
+      "series": [
+        { "name": "完成", "points": [{ "x": "设计", "y": 8 }, { "x": "开发", "y": 6 }, { "x": "测试", "y": 3 }] },
+        { "name": "剩余", "points": [{ "x": "设计", "y": 2 }, { "x": "开发", "y": 4 }, { "x": "测试", "y": 7 }] }
+      ],
+      "stacked": true
+    },
+    {
+      "type": "chart",
+      "variant": "scatter",
+      "series": [
+        { "name": "样本", "points": [{ "x": 1, "y": 2 }, { "x": 2, "y": 5 }, { "x": 4, "y": 3 }, { "x": 7, "y": 8 }] }
+      ],
+      "legend": false
+    }
+  ]
+}

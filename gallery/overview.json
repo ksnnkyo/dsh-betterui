@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "gallery-overview",
+  "title": "发布健康度",
+  "subtitle": "最近 7 天的错误率与请求量",
+  "blocks": [
+    {
+      "type": "stats",
+      "items": [
+        { "label": "请求量", "value": "1.28M", "delta": "+12.4%", "hint": "相比上周" },
+        { "label": "错误率", "value": 0.42, "delta": "-0.18%", "hint": "越低越好" },
+        { "label": "P95 延迟", "value": "184ms", "delta": "+8ms" },
+        { "label": "可用性", "value": "99.95%", "delta": "达标" }
+      ]
+    },
+    {
+      "type": "chart",
+      "variant": "area",
+      "series": [
+        { "name": "请求量", "points": [{ "x": "周一", "y": 120 }, { "x": "周二", "y": 168 }, { "x": "周三", "y": 151 }, { "x": "周四", "y": 203 }, { "x": "周五", "y": 188 }, { "x": "周六", "y": 164 }, { "x": "周日", "y": 182 }] }
+      ],
+      "legend": false
+    },
+    {
+      "type": "table",
+      "columns": [
+        { "key": "service", "title": "服务" },
+        { "key": "requests", "title": "请求量", "format": "integer", "align": "right" },
+        { "key": "errors", "title": "错误率", "format": "percent" },
+        { "key": "latency", "title": "P95", "format": "number" }
+      ],
+      "rows": [
+        { "service": "gateway", "requests": 428000, "errors": 0.31, "latency": 142 },
+        { "service": "chat", "requests": 356000, "errors": 0.48, "latency": 184 },
+        { "service": "tools", "requests": 298000, "errors": 0.62, "latency": 231 },
+        { "service": "storage", "requests": 198000, "errors": 0.12, "latency": 76 }
+      ],
+      "sortable": true,
+      "maxRows": 50,
+      "caption": "点击列头可在本地排序"
+    }
+  ],
+  "caption": "数据为示例，不代表真实服务。"
+}
