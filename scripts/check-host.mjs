@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Config, apply } from '../lib/index.js';
+import { Config, apply, readConfig } from '../lib/index.js';
 import * as DSL from '../lib/dsl.js';
 import { KvRenderer } from '../renderers/primitives.js';
 import { TableRenderer } from '../renderers/table.js';
@@ -15,6 +15,11 @@ import {
   setMermaidThemeHint,
   stripUnsafeMermaidDirectives,
 } from '../renderers/mermaid.js';
+import {
+  PluginConfigPage,
+  buildPluginConfigOps,
+  validatePluginConfigDraft,
+} from '../renderers/settings.js';
 
 class Component {
   constructor(props) {
@@ -29,6 +34,7 @@ globalThis.React = {
 globalThis.DSL = DSL;
 globalThis.MermaidDiagram = MermaidDiagram;
 globalThis.setMermaidThemeHint = setMermaidThemeHint;
+globalThis.PluginConfigPage = PluginConfigPage;
 
 const { ClientPlugin, GuiCard, RenderUiRow, WarningsPanel, clearCardSession, readCardState, writeCardState } = await import('../client.source.js');
 
@@ -47,24 +53,35 @@ function harness(snapshot) {
     systemPrompt: {
       section(value) {
         sections.push(value);
-        return () => {};
+        return () => {
+          const index = sections.indexOf(value);
+          if (index >= 0) sections.splice(index, 1);
+        };
       },
     },
     tools: {
       register(value) {
         tools.push(value);
-        return () => {};
+        return () => {
+          const index = tools.indexOf(value);
+          if (index >= 0) tools.splice(index, 1);
+        };
       },
     },
     webServer: {
       register(value) {
         routes.push(value);
-        return () => {};
+        return () => {
+          const index = routes.indexOf(value);
+          if (index >= 0) routes.splice(index, 1);
+        };
       },
     },
     on(name, callback) {
       events.set(name, callback);
-      return () => {};
+      return () => {
+        if (events.get(name) === callback) events.delete(name);
+      };
     },
     sessionQuery: { readSession: async () => snapshot },
   };
@@ -91,8 +108,11 @@ function snapshotWithInvalidCard(source = { kind: 'user' }) {
   };
 }
 
-test('host config validates defaults and rejects unsupported modes', () => {
-  assert.deepEqual(Config({}), {
+test('host config exposes volatile fields, validates defaults, and rejects unsupported modes', () => {
+  for (const [key, field] of Object.entries(Config.dict)) {
+    assert.equal(field.meta?.volatile, true, `${key} should be volatile`);
+  }
+  assert.deepEqual(readConfig(Config({})), {
     sectionOrder: 82,
     sectionName: 'genui:gallery',
     promptMode: 'standard',
@@ -103,6 +123,52 @@ test('host config validates defaults and rejects unsupported modes', () => {
   });
   assert.throws(() => Config({ promptMode: 'unknown' }), /promptMode/);
   assert.throws(() => Config({ maxBlocks: 25 }), /maxBlocks/);
+});
+
+test('host apply reacts to live loader/volatile-update changes without remount', async () => {
+  const host = harness(snapshotWithInvalidCard());
+  let currentPromptMode = 'standard';
+  let currentMaxBlocks = 24;
+  let currentGalleryRoute = true;
+  let currentRepair = 'once';
+  const liveConfig = {
+    sectionOrder: { get: () => 82 },
+    sectionName: { get: () => 'genui:gallery' },
+    promptMode: { get: () => currentPromptMode },
+    repair: { get: () => currentRepair },
+    galleryRoute: { get: () => currentGalleryRoute },
+    maxBlocks: { get: () => currentMaxBlocks },
+    maxCardBytes: { get: () => 262144 },
+  };
+  apply(host.ctx, liveConfig);
+  assert.equal(host.sections.length, 1);
+  assert.equal(host.tools.length, 1);
+  assert.equal(host.routes.length, 3);
+  assert.equal(host.events.has('agent/turn-stopping'), true);
+
+  currentPromptMode = 'off';
+  currentGalleryRoute = false;
+  currentRepair = 'off';
+  host.events.get('loader/volatile-update')([['promptMode'], ['galleryRoute'], ['repair']]);
+  assert.equal(host.sections.length, 0);
+  assert.equal(host.tools.length, 0);
+  assert.equal(host.routes.length, 0);
+  assert.equal(host.events.has('agent/turn-stopping'), false);
+
+  currentPromptMode = 'plus';
+  currentGalleryRoute = true;
+  currentMaxBlocks = 12;
+  host.events.get('loader/volatile-update')([['promptMode'], ['galleryRoute'], ['maxBlocks']]);
+  assert.equal(host.sections.length, 1);
+  assert.equal(host.tools.length, 1);
+  assert.equal(host.routes.length, 3);
+  const health = await (await host.routes[2].resource(new Request('http://localhost/health'))).json();
+  assert.equal(health.promptMode, 'plus');
+  assert.equal(health.maxBlocks, 12);
+  const table = [];
+  host.events.get('webserver/index-inject')(table);
+  assert.equal(table[0].value.maxBlocks, 12);
+  for (const dispose of host.disposers) dispose();
 });
 
 test('host apply registers prompt tool routes config injection and one repair followup', async () => {
@@ -210,12 +276,34 @@ test('client registrations use effects, scope json fallback, cap mermaid size, a
   };
   ClientPlugin.apply(ctx);
   assert.equal(detectMermaidTheme(), 'dark');
-  assert.equal(registrations.length, 2);
+  assert.equal(registrations.length, 3);
   assert.equal(registrations[0].definition.name, 'conversation.chat.markdown.fence');
   assert.equal(registrations[0].definition.key, undefined);
   assert.equal(registrations[1].definition.name, 'tool.call.toolview');
   assert.equal(registrations[1].definition.key, 'render_ui');
-  assert.equal(effects.length, 7);
+  assert.equal(registrations[2].definition.name, 'plugins.row.config');
+  assert.equal(registrations[2].definition.key, '@local/dsh-genui-gallery#genui-gallery');
+  assert.equal(effects.length, 8);
+  assert.equal(typeof PluginConfigPage({ view: 'summary' }), 'string');
+  assert.deepEqual(Object.keys(validatePluginConfigDraft({
+    promptMode: 'bad',
+    repair: 'once',
+    galleryRoute: true,
+    maxBlocks: 99,
+    maxCardBytes: 512,
+    sectionOrder: -1,
+    sectionName: '   ',
+  })).sort(), ['maxBlocks', 'maxCardBytes', 'promptMode', 'sectionName', 'sectionOrder']);
+  assert.deepEqual(buildPluginConfigOps(
+    { promptMode: 'standard', repair: 'once', galleryRoute: true, maxBlocks: 24, maxCardBytes: 262144, sectionOrder: 82, sectionName: 'genui:gallery' },
+    { promptMode: 'plus', repair: 'once', galleryRoute: false, maxBlocks: 12, maxCardBytes: 262144, sectionOrder: 82, sectionName: 'genui:gallery' },
+    new Set(['repair']),
+  ), [
+    { op: 'set', path: ['promptMode'], value: 'plus' },
+    { op: 'unset', path: ['repair'] },
+    { op: 'set', path: ['galleryRoute'], value: false },
+    { op: 'set', path: ['maxBlocks'], value: 12 },
+  ]);
   const fence = registrations[0].component;
   const child = { type: 'code' };
   const validCard = { version: 1, blocks: [{ type: 'text', text: 'ok' }] };

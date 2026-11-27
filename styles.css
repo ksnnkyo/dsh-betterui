@@ -175,11 +175,36 @@
 .dsh-genui-toolrow code { overflow-wrap: anywhere; }
 .dsh-genui-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
+.dsh-genui-settings { display: flex; flex-direction: column; gap: 16px; width: 100%; color: var(--dsw-alias-label-primary, #1d2939); font: inherit; }
+.dsh-genui-settings *, .dsh-genui-settings *::before, .dsh-genui-settings *::after { box-sizing: border-box; }
+.dsh-genui-settings-list { display: flex; flex-direction: column; border: 1px solid var(--dsw-alias-border-l2, #e4e7ec); border-radius: 12px; background: var(--dsw-alias-card-fill, var(--dsw-alias-bg-layer-1, #fff)); overflow: hidden; }
+.dsh-genui-settings-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 280px); gap: 16px; align-items: start; padding: 14px 16px; border-bottom: 1px solid var(--dsw-alias-border-l2, #e4e7ec); }
+.dsh-genui-settings-row:last-child { border-bottom: 0; }
+.dsh-genui-settings-meta { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.dsh-genui-settings-label-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dsh-genui-settings-label { font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary, #1d2939); }
+.dsh-genui-settings-badge { padding: 1px 6px; font-size: 11px; font-weight: 550; color: var(--dsw-alias-state-info-primary, #1570ef); background: var(--dsw-alias-bg-layer-2, #f2f4f7); border: 1px solid var(--dsw-alias-border-l2, #e4e7ec); border-radius: 999px; }
+.dsh-genui-settings-reset { padding: 0; color: var(--dsw-alias-link, var(--dsw-alias-state-info-primary, #1570ef)); background: none; border: 0; cursor: pointer; font-size: 12px; }
+.dsh-genui-settings-reset:hover:not(:disabled) { text-decoration: underline; }
+.dsh-genui-settings-reset:disabled { opacity: .5; cursor: not-allowed; }
+.dsh-genui-settings-desc { margin: 0; font-size: 12px; color: var(--dsw-alias-label-secondary, #667085); line-height: 1.5; }
+.dsh-genui-settings-error { margin: 2px 0 0; font-size: 12px; color: var(--dsw-alias-state-error-primary, #d92d20); }
+.dsh-genui-settings-control { display: flex; align-items: center; justify-content: flex-end; min-width: 0; }
+.dsh-genui-settings-control input[type="text"], .dsh-genui-settings-control input[type="number"], .dsh-genui-settings-control select { width: 100%; padding: 7px 10px; color: var(--dsw-alias-label-primary, #1d2939); background: var(--dsw-alias-bg-base, #fff); border: 1px solid var(--dsw-alias-border-l3, #d0d5dd); border-radius: 8px; font: inherit; font-size: 13px; }
+.dsh-genui-settings-toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; color: var(--dsw-alias-label-primary, #1d2939); }
+.dsh-genui-settings-toggle input { width: 16px; height: 16px; margin: 0; accent-color: var(--dsw-alias-state-info-primary, #1570ef); }
+.dsh-genui-settings-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dsh-genui-settings-notice, .dsh-genui-settings-feedback { padding: 10px 12px; border-radius: 9px; font-size: 12px; background: var(--dsw-alias-bg-layer-2, #f9fafb); border: 1px solid var(--dsw-alias-border-l2, #e4e7ec); color: var(--dsw-alias-label-secondary, #667085); }
+.dsh-genui-settings-feedback.dsh-genui-tone-success { color: var(--dsw-alias-state-success-primary, #12b76a); border-color: var(--dsw-alias-state-success-primary, #12b76a); }
+.dsh-genui-settings-feedback.dsh-genui-tone-error { color: var(--dsw-alias-state-error-primary, #d92d20); border-color: var(--dsw-alias-state-error-primary, #d92d20); }
+
 @media (max-width: 560px) {
   .dsh-genui-card { padding: 14px; }
   .dsh-genui-kv, .dsh-genui-kv-columns-1, .dsh-genui-kv-columns-2, .dsh-genui-kv-columns-3, .dsh-genui-kv-columns-4 { grid-template-columns: 1fr; }
   .dsh-genui-buttons-row { flex-direction: column; align-items: stretch; }
   .dsh-genui-form fieldset { grid-template-columns: 1fr; }
+  .dsh-genui-settings-row { grid-template-columns: 1fr; gap: 10px; }
+  .dsh-genui-settings-control { justify-content: flex-start; }
 }
 
 @media (prefers-reduced-motion: reduce) {

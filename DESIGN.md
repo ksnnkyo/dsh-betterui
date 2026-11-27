@@ -373,17 +373,17 @@ defineTool({
 const choice = (...values) => Schema.union(values.map((value) => Schema.const(value)));
 
 export const Config = Schema.object({
-  sectionOrder: Schema.number().step(1).min(0).default(82),
-  sectionName: Schema.string().min(1).default('genui:gallery'),
-  promptMode: choice('off', 'mini', 'standard', 'plus').default('standard'),
-  repair: choice('off', 'once').default('once'),
-  galleryRoute: Schema.boolean().default(true),   // 是否挂 /dsh-genui-gallery/*
-  maxBlocks: Schema.number().step(1).min(1).max(24).default(24),
-  maxCardBytes: Schema.number().step(1).min(1024).max(1048576).default(262144),
+  sectionOrder: Schema.number().step(1).min(0).default(82).volatile(),
+  sectionName: Schema.string().min(1).default('genui:gallery').volatile(),
+  promptMode: choice('off', 'mini', 'standard', 'plus').default('standard').volatile(),
+  repair: choice('off', 'once').default('once').volatile(),
+  galleryRoute: Schema.boolean().default(true).volatile(),   // 是否挂 /dsh-genui-gallery/*
+  maxBlocks: Schema.number().step(1).min(1).max(24).default(24).volatile(),
+  maxCardBytes: Schema.number().step(1).min(1024).max(1048576).default(262144).volatile(),
 })
 ```
 
-`maxBlocks` 是运行时收紧值:校验器和 prompt 都使用配置值,schema 的 24 是绝对上限。`maxCardBytes` 是规范化卡片的 UTF-8 字节预算,默认 256 KiB,最大 1 MiB;校验器与 prompt 使用同一配置。`promptMode: 'off'` 同时关闭 `render_ui` 注册,避免工具描述引用不存在的系统 prompt。
+全部 7 个字段均标记 `.volatile()`,由宿主 `dsh-settings` 暴露并在 `loader/volatile-update` 触发时原地重载 prompt/工具/路由/修复监听;客户端通过 `plugins.row.config`(`key: '@local/dsh-genui-gallery#genui-gallery'`)向侧边栏 **Plugins** 页面注册可视化配置表单(`renderers/settings.js`),利用宿主传入的 `{ view, form }` 直接持久化到当前 profile 的 `cordis.patch.yml`。`maxBlocks` 是运行时收紧值:校验器和 prompt 都使用配置值,schema 的 24 是绝对上限。`maxCardBytes` 是规范化卡片的 UTF-8 字节预算,默认 256 KiB,最大 1 MiB;校验器与 prompt 使用同一配置。`promptMode: 'off'` 同时关闭 `render_ui` 注册,避免工具描述引用不存在的系统 prompt。
 
 `sectionOrder` 默认 82:排在 dsh-genui 的 80 之后。两个插件可以共存(不同的围栏 `key`:`gui` vs `schemaJson`),但**同时开启会让 prompt 重复讲两套 DSL**。README 里明确写:二选一。
 

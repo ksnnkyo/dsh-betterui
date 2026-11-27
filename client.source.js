@@ -390,6 +390,12 @@ export const ClientPlugin = {
       order: 0,
       inject: (sessionId) => ({ sessionId }),
     }, (props) => React.createElement(RenderUiRow, { ...props, config: runtimeConfig }))));
+    if (typeof PluginConfigPage === 'function') {
+      ctx.effect(() => ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
+        name: 'plugins.row.config',
+        key: '@local/dsh-genui-gallery#genui-gallery',
+      }, (props) => React.createElement(PluginConfigPage, props))));
+    }
     const initialScheme = ctx.get?.('theme')?.getTheme?.()?.active?.colorScheme ?? ctx.theme?.getTheme?.()?.active?.colorScheme;
     if ((initialScheme === 'dark' || initialScheme === 'light') && typeof setMermaidThemeHint === 'function') {
       setMermaidThemeHint(initialScheme);

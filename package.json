@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-genui-gallery",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "A validated, interactive GenUI card gallery with lazy-loaded Mermaid diagram rendering for DeepSeek Harness.",
   "homepage": "https://github.com/ksnnkyo/dsh-betterui#readme",
@@ -33,7 +33,7 @@
   "scripts": {
     "prepare": "node scripts/build.mjs",
     "build": "node scripts/build.mjs",
-    "check": "node --test scripts/check.mjs scripts/check-host.mjs && node --check lib/dsl.js && node --check lib/repair.js && node --check lib/index.js && node --check client.source.js && node --check renderers/primitives.js && node --check renderers/chart.js && node --check renderers/table.js && node --check renderers/form.js && node --check renderers/mermaid.js && node --check renderers/index.js && node --check scripts/build.mjs",
+    "check": "node --test scripts/check.mjs scripts/check-host.mjs && node --check lib/dsl.js && node --check lib/repair.js && node --check lib/index.js && node --check client.source.js && node --check renderers/primitives.js && node --check renderers/chart.js && node --check renderers/table.js && node --check renderers/form.js && node --check renderers/mermaid.js && node --check renderers/settings.js && node --check renderers/index.js && node --check scripts/build.mjs",
     "verify": "npm run check && npm run build && node --check client.js && node --check client.mermaid.js"
   },
   "dsh": {

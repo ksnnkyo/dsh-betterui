@@ -92,7 +92,7 @@ dsh --profile genui
 从 [Releases](https://github.com/ksnnkyo/dsh-betterui/releases) 下载对应版本的 `.tgz` 安装包（已预构建 `client.js` 与 `client.mermaid.js`），直接添加：
 
 ```sh
-dsh plugin --profile genui add ./local-dsh-genui-gallery-0.1.0.tgz
+dsh plugin --profile genui add ./local-dsh-genui-gallery-0.1.1.tgz
 dsh --profile genui
 ```
 
@@ -179,6 +179,11 @@ flowchart LR
 
 ## 配置项
 
+所有配置项均已声明为 `.volatile()` 并注册到 DeepSeek Harness 官方插件配置插槽 `plugins.row.config`（`@local/dsh-genui-gallery#genui-gallery`），支持**在图形界面直接修改并即时热生效（无需重启插件）**：
+
+- **图形界面入口**：在 DeepSeek Harness 左侧边栏打开 **Plugins（插件）** → 点击 `@local/dsh-genui-gallery` → 在组件列表点击 `genui-gallery` 右侧的 **Configure（配置）**，即可修改下列全部 7 项配置或点击「恢复默认」。
+- **配置文件方式**：也可在 `<DSH_HOME>/profiles/genui/cordis.patch.yml` 中手工覆盖。
+
 | 字段 | 默认值 | 说明 |
 |---|---|---|
 | `sectionOrder` | `82` | 系统提示词 section 排序权重 |
@@ -257,6 +262,7 @@ dsh-betterui/
 │   ├── primitives.js       # text/callout/stats/kv/list/progress/timeline/divider/code
 │   ├── chart.js            # 内联 SVG 统计图（line/area/bar/scatter）
 │   ├── mermaid.js          # 懒加载 Mermaid 渲染、严格净化与缩放
+│   ├── settings.js         # Plugins 页面 plugins.row.config 可视化配置表单
 │   ├── table.js            # 本地排序数据表
 │   └── form.js             # 受控表单与按钮交互
 ├── gallery/*.json          # 7 张内置示例卡

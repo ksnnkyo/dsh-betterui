@@ -29,7 +29,7 @@ async function inlineDsl() {
   return `const DSL = (() => {\n${stripExports(body)}\nreturn { ${names.join(', ')} };\n})();`;
 }
 
-const rendererFiles = ['primitives.js', 'chart.js', 'table.js', 'form.js', 'mermaid.js', 'index.js'];
+const rendererFiles = ['primitives.js', 'chart.js', 'table.js', 'form.js', 'mermaid.js', 'settings.js', 'index.js'];
 const renderers = (await Promise.all(rendererFiles.map((file) => read(`renderers/${file}`)))).map(stripExports).join('\n\n');
 const dsl = await inlineDsl();
 const styles = JSON.stringify(await read('styles.css'));
@@ -75,7 +75,7 @@ ${renderers}
 
     setMermaidLoader(typeof require.async === 'function' ? () => require.async('./client.mermaid.js') : null);
 ${client}
-    return { ...ClientPlugin, GuiCard, RenderUiRow, MermaidDiagram, clearCardSession, clearAllCardStates };
+    return { ...ClientPlugin, GuiCard, RenderUiRow, MermaidDiagram, PluginConfigPage, clearCardSession, clearAllCardStates };
   },
 });
 `;
@@ -170,17 +170,19 @@ plugin.apply({
   },
   on: () => () => {},
 });
-if (registrations.length !== 2
+if (registrations.length !== 3
   || registrations[0].definition.name !== 'conversation.chat.markdown.fence'
   || registrations[0].definition.key !== undefined
   || registrations[1].definition.name !== 'tool.call.toolview'
-  || registrations[1].definition.key !== 'render_ui') {
+  || registrations[1].definition.key !== 'render_ui'
+  || registrations[2].definition.name !== 'plugins.row.config'
+  || registrations[2].definition.key !== '@local/dsh-genui-gallery#genui-gallery') {
   throw new Error('client slot registration smoke test failed');
 }
-for (const { definition } of registrations) {
+for (const { definition } of registrations.slice(0, 2)) {
   const injected = definition.inject('session-smoke');
   if (injected?.sessionId !== 'session-smoke') throw new Error('client session injection smoke test failed');
 }
-if (effects.length !== 7) throw new Error('client effect registration smoke test failed');
+if (effects.length !== 8) throw new Error('client effect registration smoke test failed');
 for (const dispose of effects) dispose();
 process.stdout.write(`Built client.js (${Buffer.byteLength(output)} bytes) + client.mermaid.js (${Buffer.byteLength(mermaidChunk)} bytes)\n`);
