@@ -352,20 +352,22 @@ function readSvgBaseWidth(svg) {
 function applySvgZoom(container, zoom) {
   const svg = container?.querySelector?.('svg.dsh-genui-mermaid-svg');
   if (!svg) return;
-  if (zoom === 1) {
-    svg.style.width = '';
-    svg.style.maxWidth = '100%';
-    svg.style.height = 'auto';
-    return;
-  }
   let baseWidth = Number.parseFloat(svg.dataset?.baseWidth || '');
   if (!Number.isFinite(baseWidth) || baseWidth <= 0) {
     baseWidth = readSvgBaseWidth(svg);
     if (baseWidth > 0 && svg.dataset) svg.dataset.baseWidth = String(baseWidth);
   }
+  if (zoom === 1) {
+    svg.style.width = '';
+    svg.style.maxWidth = '100%';
+    svg.style.maxHeight = '520px';
+    svg.style.height = 'auto';
+    return;
+  }
   if (baseWidth > 0) {
     svg.style.width = `${Math.round(baseWidth * zoom)}px`;
     svg.style.maxWidth = 'none';
+    svg.style.maxHeight = 'none';
     svg.style.height = 'auto';
   }
 }
@@ -536,7 +538,7 @@ export function MermaidDiagram({ code, caption }) {
     h('div', { className: 'dsh-genui-mermaid-viewport', hidden: state.status !== 'ready' },
       h('div', {
         ref: containerRef,
-        className: 'dsh-genui-mermaid-canvas',
+        className: zoom === 1 ? 'dsh-genui-mermaid-canvas' : 'dsh-genui-mermaid-canvas dsh-genui-mermaid-canvas-zoomed',
       })),
     h('figcaption', { className: 'dsh-genui-mermaid-footer' },
       caption ? h('span', { className: 'dsh-genui-mermaid-caption' }, caption) : null,

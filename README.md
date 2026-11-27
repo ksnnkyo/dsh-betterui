@@ -6,10 +6,30 @@
 
 ---
 
+## 效果预览
+
+### 1. Mermaid 架构图与内嵌流程图卡片（按需懒加载 + 缩放 + 源码展开）
+
+![Mermaid 架构图与流程图渲染效果](./docs/assets/preview-mermaid.png)
+
+### 2. 数据洞察卡片（KPI 指标 + 折线 / 面积 / 堆叠柱状 / 散点图 + 可排序表格）
+
+![数据洞察与统计图表渲染效果](./docs/assets/preview-dashboard.png)
+
+### 3. 交互闭环卡片（决策按钮 + 6 类受控表单 + 进度条与里程碑时间线）
+
+![交互决策与表单卡片渲染效果](./docs/assets/preview-interactive.png)
+
+### 4. 深色主题自适应（Mermaid 图示与设计令牌同步切换）
+
+![深色主题自适应效果](./docs/assets/preview-dark.png)
+
+---
+
 ## 核心特性
 
 - **原生官方扩展点，不劫持助手节点**：仅注册 `conversation.chat.markdown.fence`（无 `key` HOC 层）和 `tool.call.toolview`（`key: 'render_ui'`），不替换 `conversation.chat.node`，完整保留宿主 Markdown、工具卡、流式与推理视图。
-- **主包轻量 + Mermaid 按需懒加载**：客户端复用宿主 React，不引入外部 UI 组件库；主入口 `client.js` 仅约 115 KB，Mermaid 运行时拆分为同级 chunk `client.mermaid.js`，仅在首次遇到流程图/架构图时通过宿主 `require.async("./client.mermaid.js")` 按需离线加载（兼容 Web 与 Electron Desktop）。
+- **主包轻量 + Mermaid 按需懒加载**：客户端复用宿主 React，不引入外部 UI 组件库；主入口 `client.js` 仅约 125 KB，Mermaid 运行时拆分为同级 chunk `client.mermaid.js`，仅在首次遇到流程图/架构图时通过宿主 `require.async("./client.mermaid.js")` 按需离线加载（兼容 Web 与 Electron Desktop）。
 - **全量 Mermaid 图示渲染**：同时支持独立 ` ```mermaid ` 围栏与 `gui` 卡片内嵌 `mermaid` 块，覆盖 `flowchart`、`architecture-beta`、`sequenceDiagram`、`stateDiagram-v2`、`erDiagram`、`classDiagram` 等；提供缩放（50%–250%）、源码查看/复制、语法错误兜底与深浅色主题自动联动。
 - **单一契约真相**：[dsl.schema.json](./dsl.schema.json) 是唯一字段契约来源，校验器、系统提示词字段表、`spec.json` 与 7 张 gallery 示例卡完全同源。
 - **可控交互闭环**：表格排序与表单编辑纯本地执行不消耗模型调用；草稿回填使用 `captureInsertion()` + `insertText()` 追加而不覆盖已有输入；`send` 模式仅在空草稿、空附件且处于 `plain` 阶段才直接提交，否则自动降级为草稿。
@@ -228,8 +248,9 @@ dsh-betterui/
 │   ├── dsl.js              # Schema 消费、语义校验、流式解析、gallery 与 prompt 生成
 │   └── repair.js           # 闭合围栏扫描、修复计划与一次性 ledger
 ├── client.source.js        # 客户端源：双插槽注册、错误边界、交互动作与主题联动
-├── client.js               # 构建产物：__ModuleLoader__ 主入口（~115 KB）
+├── client.js               # 构建产物：__ModuleLoader__ 主入口（~125 KB）
 ├── client.mermaid.js       # 构建产物：按需懒加载 Mermaid chunk（gitignored，npm prepare/build 生成）
+├── docs/assets/            # README 真实渲染效果截图（浅色 / 深色 / 图表 / 交互 / Mermaid）
 ├── styles.css              # 设计令牌与响应式样式
 ├── renderers/
 │   ├── index.js            # 14 块静态映射

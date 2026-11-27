@@ -231,8 +231,8 @@ export function ChartRenderer({ block }) {
 
   return h('figure', { className: 'dsh-genui-chart', ref: figureRef },
     h('svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': summary, className: 'dsh-genui-chart-svg' },
-      h('g', { clipPath: `url(#${clipId})` }, marks),
-      children),
+      children,
+      h('g', { clipPath: `url(#${clipId})` }, marks)),
     h('figcaption', null,
       h('span', { className: 'dsh-genui-sr-only' }, summary),
       block.legend !== false ? h('ul', { className: 'dsh-genui-chart-legend', 'aria-label': '图表系列' }, block.series.map((series, index) =>
