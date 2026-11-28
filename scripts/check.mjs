@@ -171,6 +171,9 @@ test('safe formula engine evaluates expressions, interpolates templates, and blo
   assert.equal(evaluateFormula('pct(0.256, 1)', vars), '25.6%');
   assert.equal(evaluateFormula('fmt(12345.6, 0)', vars), '12,346');
   assert.equal(evaluateFormula('nested.tax * 100', vars), 10);
+  assert.equal(evaluateFormula('(false || true) && (1 < 2) && (2 <= 2) && (3 > 2) && (3 >= 3) && (5 - 2 == 3) && (7 % 4 == 3)', vars), true);
+  assert.equal(evaluateFormula('-(-5) + (+3) + (!false ? 2 : 0) + floor(2.9) + ceil(2.1) + abs(-4) + len("abc")', vars), 22);
+  assert.equal(evaluateFormula('"a\\"b" + "c"', vars), 'a"bc');
   assert.equal(evaluateFormula('constructor', vars), undefined);
   assert.equal(evaluateFormula('__proto__', vars), undefined);
   assert.throws(() => evaluateFormula('eval("1+1")', vars), /Unknown formula function/);

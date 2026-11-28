@@ -221,6 +221,9 @@ test('host apply registers prompt tool routes config injection and one repair fo
   assert.equal(valid.ok, true);
   assert.equal(invalid.ok, false);
   assert.deepEqual(host.tools[0].output.presentationMeta({}, invalid), invalid);
+  assert.match(host.tools[0].output.render({}, valid)[0].text, /Card rendered/);
+  assert.match(host.tools[0].output.render({}, { ...valid, warnings: [{ path: '.id', message: 'missing id' }] })[0].text, /Warnings:/);
+  assert.match(host.tools[0].output.render({}, invalid)[0].text, /Card rejected/);
 
   const table = [];
   host.events.get('webserver/index-inject')(table);
