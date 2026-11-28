@@ -355,13 +355,20 @@ test('prompt modes and machine-readable spec stay aligned with the schema', () =
     assert.ok(text.includes('4096'));
   }
   const standard = promptText('standard');
+  assert.ok(!standard.includes('## Core block fields'), 'standard should not duplicate the 14 core blocks');
   for (const type of CORE_PROMPT_BLOCKS) {
-    assert.ok(standard.includes(`- ${type}:`), type);
+    const occurrences = standard.split(`- ${type}:`).length - 1;
+    assert.equal(occurrences, 1, `standard should list ${type} exactly once, got ${occurrences}`);
   }
   for (const block of getBlockCatalog()) {
     assert.ok(standard.includes(`- ${block.type}:`), `standard catalog should list ${block.type}`);
   }
   assert.ok(standard.includes('spans[{label,start,duration}]'));
+  assert.ok(standard.includes('## Decision rule (balanced)'));
+  assert.ok(standard.includes('## Quick example'));
+  assert.ok(promptText('standard', { visualBias: 'conservative' }).includes('## Decision rule (conservative)'));
+  assert.ok(promptText('standard', { visualBias: 'proactive' }).includes('## Decision rule (proactive)'));
+  assert.ok(promptText('standard', { visualBias: 'unknown' }).includes('## Decision rule (balanced)'));
   const mini = promptText('mini');
   assert.equal(mini.match(/^\d+\. /gm).length, 6);
   const plus = promptText('plus');

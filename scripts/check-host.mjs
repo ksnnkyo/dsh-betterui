@@ -137,18 +137,21 @@ test('host config exposes volatile fields, validates defaults, and rejects unsup
     sectionOrder: 82,
     sectionName: 'genui:gallery',
     promptMode: 'standard',
+    visualBias: 'balanced',
     repair: 'once',
     galleryRoute: true,
     maxBlocks: 24,
     maxCardBytes: 262144,
   });
   assert.throws(() => Config({ promptMode: 'unknown' }), /promptMode/);
+  assert.throws(() => Config({ visualBias: 'aggressive' }), /visualBias/);
   assert.throws(() => Config({ maxBlocks: 25 }), /maxBlocks/);
 });
 
 test('host apply reacts to live loader/volatile-update changes without remount', async () => {
   const host = harness(snapshotWithInvalidCard());
   let currentPromptMode = 'standard';
+  let currentVisualBias = 'balanced';
   let currentMaxBlocks = 24;
   let currentGalleryRoute = true;
   let currentRepair = 'once';
@@ -156,6 +159,7 @@ test('host apply reacts to live loader/volatile-update changes without remount',
     sectionOrder: { get: () => 82 },
     sectionName: { get: () => 'genui:gallery' },
     promptMode: { get: () => currentPromptMode },
+    visualBias: { get: () => currentVisualBias },
     repair: { get: () => currentRepair },
     galleryRoute: { get: () => currentGalleryRoute },
     maxBlocks: { get: () => currentMaxBlocks },
@@ -177,14 +181,17 @@ test('host apply reacts to live loader/volatile-update changes without remount',
   assert.equal(host.events.has('agent/turn-stopping'), false);
 
   currentPromptMode = 'plus';
+  currentVisualBias = 'proactive';
   currentGalleryRoute = true;
   currentMaxBlocks = 12;
-  host.events.get('loader/volatile-update')([['promptMode'], ['galleryRoute'], ['maxBlocks']]);
+  host.events.get('loader/volatile-update')([['promptMode'], ['visualBias'], ['galleryRoute'], ['maxBlocks']]);
   assert.equal(host.sections.length, 1);
+  assert.ok(host.sections[0].text.includes('## Decision rule (proactive)'));
   assert.equal(host.tools.length, 1);
   assert.equal(host.routes.length, 3);
   const health = await (await host.routes[2].resource(new Request('http://localhost/health'))).json();
   assert.equal(health.promptMode, 'plus');
+  assert.equal(health.visualBias, 'proactive');
   assert.equal(health.maxBlocks, 12);
   const table = [];
   host.events.get('webserver/index-inject')(table);
@@ -238,6 +245,7 @@ test('host apply registers prompt tool routes config injection and one repair fo
   assert.deepEqual(health, {
     version: 1,
     promptMode: 'standard',
+    visualBias: 'balanced',
     blocks: 91,
     gallery: 8,
     maxBlocks: 24,
@@ -312,19 +320,21 @@ test('client registrations use effects, scope json fallback, cap mermaid size, a
   assert.equal(typeof PluginConfigPage({ view: 'summary' }), 'string');
   assert.deepEqual(Object.keys(validatePluginConfigDraft({
     promptMode: 'bad',
+    visualBias: 'invalid',
     repair: 'once',
     galleryRoute: true,
     maxBlocks: 99,
     maxCardBytes: 512,
     sectionOrder: -1,
     sectionName: '   ',
-  })).sort(), ['maxBlocks', 'maxCardBytes', 'promptMode', 'sectionName', 'sectionOrder']);
+  })).sort(), ['maxBlocks', 'maxCardBytes', 'promptMode', 'sectionName', 'sectionOrder', 'visualBias']);
   assert.deepEqual(buildPluginConfigOps(
-    { promptMode: 'standard', repair: 'once', galleryRoute: true, maxBlocks: 24, maxCardBytes: 262144, sectionOrder: 82, sectionName: 'genui:gallery' },
-    { promptMode: 'plus', repair: 'once', galleryRoute: false, maxBlocks: 12, maxCardBytes: 262144, sectionOrder: 82, sectionName: 'genui:gallery' },
+    { promptMode: 'standard', visualBias: 'balanced', repair: 'once', galleryRoute: true, maxBlocks: 24, maxCardBytes: 262144, sectionOrder: 82, sectionName: 'genui:gallery' },
+    { promptMode: 'plus', visualBias: 'proactive', repair: 'once', galleryRoute: false, maxBlocks: 12, maxCardBytes: 262144, sectionOrder: 82, sectionName: 'genui:gallery' },
     new Set(['repair']),
   ), [
     { op: 'set', path: ['promptMode'], value: 'plus' },
+    { op: 'set', path: ['visualBias'], value: 'proactive' },
     { op: 'unset', path: ['repair'] },
     { op: 'set', path: ['galleryRoute'], value: false },
     { op: 'set', path: ['maxBlocks'], value: 12 },

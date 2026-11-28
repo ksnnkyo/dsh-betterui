@@ -1,5 +1,6 @@
 const PLUGIN_CONFIG_DEFAULTS = {
   promptMode: 'standard',
+  visualBias: 'balanced',
   repair: 'once',
   galleryRoute: true,
   maxBlocks: 24,
@@ -16,9 +17,20 @@ const PLUGIN_CONFIG_FIELDS = [
     kind: 'select',
     options: [
       { value: 'off', label: 'off（仅渲染，不注入提示词）' },
-      { value: 'mini', label: 'mini（精简规则，适合长上下文）' },
-      { value: 'standard', label: 'standard（标准 14 块字段表，推荐）' },
-      { value: 'plus', label: 'plus（含 7 张完整示例卡）' },
+      { value: 'mini', label: 'mini（触发规则 + 示例，适合长上下文）' },
+      { value: 'standard', label: 'standard（去重 91 块紧凑目录，推荐）' },
+      { value: 'plus', label: 'plus（91 块完整类型表 + 8 张示例卡）' },
+    ],
+  },
+  {
+    key: 'visualBias',
+    label: '可视化主动程度',
+    description: '控制日常代码/文档工作中未显式要求图表时，模型主动生成 Mermaid 图示与交互卡片的积极度。',
+    kind: 'select',
+    options: [
+      { value: 'conservative', label: 'conservative（保守：仅明确要求或纯文本无法表达时）' },
+      { value: 'balanced', label: 'balanced（平衡：命中架构/评审/选型/估算等场景自动画，推荐）' },
+      { value: 'proactive', label: 'proactive（积极：有结构/步骤/对比/指标时优先视觉表达）' },
     ],
   },
   {
@@ -73,6 +85,9 @@ export function validatePluginConfigDraft(draft) {
   const errors = {};
   if (!['off', 'mini', 'standard', 'plus'].includes(draft.promptMode)) {
     errors.promptMode = '请选择合法的提示词模式。';
+  }
+  if (!['conservative', 'balanced', 'proactive'].includes(draft.visualBias)) {
+    errors.visualBias = '请选择合法的可视化主动程度。';
   }
   if (!['off', 'once'].includes(draft.repair)) {
     errors.repair = '请选择合法的修复策略。';
@@ -136,7 +151,7 @@ function resolveBaseValue(state, key) {
 export function PluginConfigPage({ view, form }) {
   const h = React.createElement;
   if (view === 'summary') {
-    return '配置提示词档位、回合末自动修复、HTTP 路由与卡片体积上限';
+    return '配置提示词档位、可视化主动程度、自动修复、HTTP 路由与卡片体积上限';
   }
   const state = form?.state;
   const revision = state?.revision;
@@ -155,7 +170,7 @@ export function PluginConfigPage({ view, form }) {
       setDraft(effective);
       setUnsetKeys(new Set());
     }
-  }, [revision, effective.promptMode, effective.repair, effective.galleryRoute, effective.maxBlocks, effective.maxCardBytes, effective.sectionOrder, effective.sectionName]);
+  }, [revision, effective.promptMode, effective.visualBias, effective.repair, effective.galleryRoute, effective.maxBlocks, effective.maxCardBytes, effective.sectionOrder, effective.sectionName]);
 
   if (!form || !state || state.status === 'unavailable') {
     return h('div', { className: 'dsh-genui-settings-notice', role: 'status' },

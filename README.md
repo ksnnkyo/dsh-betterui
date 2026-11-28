@@ -168,6 +168,7 @@ dsh plugin --profile desktop remove @local/dsh-genui-gallery
 | `sectionOrder` | `82` | 系统提示词 section 排序权重 |
 | `sectionName` | `genui:gallery` | 系统提示词 section 名称 |
 | `promptMode` | `standard` | 提示词档位：`off` / `mini` / `standard` / `plus` |
+| `visualBias` | `balanced` | 可视化主动程度：`conservative`（保守）/ `balanced`（平衡，默认）/ `proactive`（积极） |
 | `repair` | `once` | turn-end 自动修复：`off` / `once` |
 | `galleryRoute` | `true` | 是否注册三个只读 HTTP 路由 |
 | `maxBlocks` | `24` | 单卡块数上限（`1..24`） |

@@ -2983,39 +2983,80 @@ function groupDirectory() {
   }).join('\n');
 }
 
+const VISUAL_BIAS_LEADS = {
+  conservative: 'Default to prose. Render a diagram or card only when explicitly requested or when raw text clearly fails (charts, complex flows, forms):',
+  balanced: 'Before answering, check whether your response hits any trigger below. When it does, render the visual directly alongside a brief takeaway instead of writing a wall of plain Markdown:',
+  proactive: 'Default to visual-first answers whenever the response contains structure, steps, comparisons, metrics, or choices — pair a short takeaway with a Mermaid diagram or gui card, and use plain text only for trivial 1–2 sentence replies:',
+};
+
+const QUICK_EXAMPLE_JSON = JSON.stringify({
+  version: 1,
+  id: 'migration-pick',
+  title: '迁移方案选择',
+  blocks: [
+    {
+      type: 'option_cards',
+      commentable: true,
+      allowOther: true,
+      mode: 'queue',
+      items: [
+        { title: '双活原地灰度', description: '零停机，需双写校验', badge: '推荐', tone: 'success' },
+        { title: '低峰停机割接', description: '实现简单，停机约 15 分钟', tone: 'warn' },
+      ],
+    },
+  ],
+}, null, 2);
+
+const TRIGGER_MAP = [
+  '- **Explain how something works** (architecture, request flow, call chain, state machine, ER/class diagram, module tree) → ```mermaid diagram (or `tree` for file/module hierarchies).',
+  '- **Code review, debugging, CI, or PR summary** (2+ review issues, stack trace, filtered logs, test/coverage/diff report, latency trace) → `findings(commentable:true)`, `diff`, `stack_trace`, `logs`, `tests`, `coverage`, `changes`, `pull_request`, `pipeline`, `waterfall`, `benchmark`.',
+  '- **Ask user to approve a plan or give multi-point feedback** (multi-step refactor, release checklist, risky edits) → `plan` or `checklist` with `commentable:true`, `allowOther:true`, `mode:"queue"`.',
+  '- **Compare 2–4 options or ask user to pick a direction** (tech choice, architecture trade-off, design review) → `option_cards`, `decision` (weighted sliders), or `compare` with `allowOther:true` and `mode:"queue"|"draft"`.',
+  '- **Track progress, schedule, or editable copy** → `roadmap`, `timeline`, `board`, `status`, `acceptance`, `draft`.',
+  '- **Present numbers, trends, proportions, or sortable data** → `chart`, `treemap`, `stats`/`metric`, or `table(sortable:true)`.',
+  '- **Cost, capacity, or multi-parameter "what-if" estimation** → `state` + `computed` + `slider`/`stepper`/`choice`/`toggle` + live `metric`/`gauge`(`expr`) so users tune numbers locally with zero model calls.',
+  '- **Teach or onboard** → `walkthrough`, `flashcards`, `quiz`.',
+];
+
 function promptText(mode = 'standard', config = {}) {
   if (mode === 'off') return '';
   const maxBlocks = config.maxBlocks ?? DEFAULT_MAX_BLOCKS;
   const maxCardBytes = config.maxCardBytes ?? DEFAULT_MAX_CARD_BYTES;
+  const visualBias = Object.hasOwn(VISUAL_BIAS_LEADS, config.visualBias) ? config.visualBias : 'balanced';
   const rules = [
-    'Prose remains the default. Use a card only when structure, local interaction, a chart, or a diagram materially helps; the default path is one JSON card object in a fenced ```gui block. For standalone flowcharts, architecture diagrams, sequence/state/ER/class diagrams, you may also write a standard ```mermaid fence directly (rendered as SVG) or embed a mermaid block inside a ```gui card.',
-    `Card shape: {"version":1,"title":"optional","subtitle":"optional","state":{"k":1},"computed":{"total":"k * 10"},"blocks":[...],"caption":"optional","id":"optional"}. Use 1..${maxBlocks} blocks, nesting depth <= ${MAX_NESTING_DEPTH}, and at most ${maxCardBytes} normalized UTF-8 bytes.`,
-    'Use render_ui only when you want same-turn validation before showing the card (recommended for complex multi-tab cards). A rejected card is not rendered.',
-    'Use only documented fields and enum values. Output valid pretty-printed JSON with no comments or trailing commas, never put unescaped ASCII " inside string values (use 「」 for Chinese quotes), and use type:"chart" with variant:"pie"|"donut"|"radar"|"funnel"|"heatmap" (never type:"radar").',
-    'Place id only on the card object, never inside a block. Give form, slider, and sortable-table cards a stable card-level id when local state should survive remounts. Buttons and form submitPrompt must contain the complete next user message (and may interpolate ${var} from state/computed).',
-    'mode defaults to draft. Use queue to collect multiple choices, inline comments (commentable: true), or Other free-text entries (allowOther: true) into the reply dock before sending. Use send only for an unambiguous, reversible choice.',
+    `Default path: one focused \`\`\`gui JSON card (1..${maxBlocks} blocks, nesting depth <= ${MAX_NESTING_DEPTH}, at most ${maxCardBytes} normalized UTF-8 bytes), or standalone \`\`\`mermaid. Prefer 1–2 concise cards over one huge deeply nested card.`,
+    'Card shape: {"version":1,"id?":"stable","title?":"","subtitle?":"","state?":{},"computed?":{},"blocks":[...],"caption?":""}. Place id only on the card object, never inside a block. Give stateful cards (form, slider, sortable table, tabs) a stable card-level id.',
+    'Call render_ui for same-turn validation on complex or multi-tab cards; rejected cards are not rendered.',
+    'Valid pretty-printed JSON only (no comments, no trailing commas; use 「」 instead of unescaped " in Chinese text). All chart variants (line|area|bar|scatter|pie|donut|radar|funnel|heatmap) use type:"chart" (never type:"radar").',
+    'Local reactivity: bind inputs via bind:"var" to state; derive live values in computed (round/min/max/clamp/sum/avg/fmt/pct + arithmetic/ternary) and interpolate ${var} in text/prompts with zero model calls.',
+    'mode: "draft" (default, appends to composer); "queue" (recommended whenever users may select multiple items, add inline comments, or use Other in the reply dock); "send" (only for unambiguous reversible single choices). Prompts must be self-contained next user messages.',
   ];
-  const miniExample = '{"version":1,"title":"迁移方式","blocks":[{"type":"buttons","items":[{"label":"原地迁移","prompt":"选择原地迁移。请给出迁移脚本和回滚步骤。"}]}]}';
   let text = [
     '# GenUI Gallery',
     '',
-    'Write cards as ```gui fenced JSON, and flowcharts/architecture diagrams as ```mermaid fences (or a mermaid block inside ```gui). Keep ordinary answers as prose.',
+    'You have a live visual UI renderer supporting ```mermaid diagrams (zoomable SVG) and ```gui JSON cards (91 blocks across 10 groups). Users do NOT need to mention "gui", "chart", "card", or "mermaid".',
     '',
+    `## Decision rule (${visualBias})`,
+    VISUAL_BIAS_LEADS[visualBias],
+    '',
+    ...TRIGGER_MAP,
+    '',
+    'Skip visuals for short factual Q&A, single-paragraph explanations, trivial edits, or raw source code the user asked you to write (use normal code fences).',
+    '',
+    '## Quick example',
     '```gui',
-    miniExample,
+    QUICK_EXAMPLE_JSON,
     '```',
     '',
+    '## Rules',
     ...rules.map((rule, index) => `${index + 1}. ${rule}`),
   ].join('\n');
   if (mode === 'mini') return text;
   if (mode === 'standard') {
-    text += `\n\n## Core block fields\n${fieldTable(CORE_PROMPT_BLOCKS)}\n`;
-    text += `\n## Full 10-group catalog (${blockSchemas.length} blocks, required fields without ?)\n${groupDirectory()}\n`;
-    text += '\n## Reactive state & interaction\nBind inputs (slider, stepper, toggle, choice, radio, select, input, rating, swatches) via bind:"varName" to card.state, derive live local values with card.computed formulas (round/min/max/clamp/sum/avg/fmt/pct + arithmetic/ternary) or metric/stats/gauge expr, and interpolate ${var} in text or prompts with zero model calls. Draft inserts into the current composer without replacing it; queue collects multiple selections/comments/Other inputs in the composer dock; send submits only when the composer is empty.\n';
+    text += `\n\n## Block catalog (${blockSchemas.length} blocks, required fields without ?)\n${groupDirectory()}\n`;
     return text;
   }
   text += `\n\n## All block fields (${blockSchemas.length} blocks)\n${fieldTable()}\n`;
-  text += '\n## Interaction\nDraft inserts into the current composer without replacing it. Queue collects multiple choices, inline comments, and Other free-text entries in the composer dock. Send submits only when the composer and attachments are empty; otherwise it becomes draft. Sliders, formulas, tabs, checklists, decision weights, estimates, table sorting, and form editing run locally without calling the model.\n';
   text += '\n## Gallery examples\n';
   text += galleryCards.map((card) => `- ${card.id}: ${JSON.stringify(card)}`).join('\n');
   text += `\n\n## Stable card ids\n${galleryCards.map((card) => card.id).join(', ')}\n`;
@@ -6630,6 +6671,7 @@ function GenuiGalleryPortal(props) {
 
 const PLUGIN_CONFIG_DEFAULTS = {
   promptMode: 'standard',
+  visualBias: 'balanced',
   repair: 'once',
   galleryRoute: true,
   maxBlocks: 24,
@@ -6646,9 +6688,20 @@ const PLUGIN_CONFIG_FIELDS = [
     kind: 'select',
     options: [
       { value: 'off', label: 'off（仅渲染，不注入提示词）' },
-      { value: 'mini', label: 'mini（精简规则，适合长上下文）' },
-      { value: 'standard', label: 'standard（标准 14 块字段表，推荐）' },
-      { value: 'plus', label: 'plus（含 7 张完整示例卡）' },
+      { value: 'mini', label: 'mini（触发规则 + 示例，适合长上下文）' },
+      { value: 'standard', label: 'standard（去重 91 块紧凑目录，推荐）' },
+      { value: 'plus', label: 'plus（91 块完整类型表 + 8 张示例卡）' },
+    ],
+  },
+  {
+    key: 'visualBias',
+    label: '可视化主动程度',
+    description: '控制日常代码/文档工作中未显式要求图表时，模型主动生成 Mermaid 图示与交互卡片的积极度。',
+    kind: 'select',
+    options: [
+      { value: 'conservative', label: 'conservative（保守：仅明确要求或纯文本无法表达时）' },
+      { value: 'balanced', label: 'balanced（平衡：命中架构/评审/选型/估算等场景自动画，推荐）' },
+      { value: 'proactive', label: 'proactive（积极：有结构/步骤/对比/指标时优先视觉表达）' },
     ],
   },
   {
@@ -6703,6 +6756,9 @@ function validatePluginConfigDraft(draft) {
   const errors = {};
   if (!['off', 'mini', 'standard', 'plus'].includes(draft.promptMode)) {
     errors.promptMode = '请选择合法的提示词模式。';
+  }
+  if (!['conservative', 'balanced', 'proactive'].includes(draft.visualBias)) {
+    errors.visualBias = '请选择合法的可视化主动程度。';
   }
   if (!['off', 'once'].includes(draft.repair)) {
     errors.repair = '请选择合法的修复策略。';
@@ -6766,7 +6822,7 @@ function resolveBaseValue(state, key) {
 function PluginConfigPage({ view, form }) {
   const h = React.createElement;
   if (view === 'summary') {
-    return '配置提示词档位、回合末自动修复、HTTP 路由与卡片体积上限';
+    return '配置提示词档位、可视化主动程度、自动修复、HTTP 路由与卡片体积上限';
   }
   const state = form?.state;
   const revision = state?.revision;
@@ -6785,7 +6841,7 @@ function PluginConfigPage({ view, form }) {
       setDraft(effective);
       setUnsetKeys(new Set());
     }
-  }, [revision, effective.promptMode, effective.repair, effective.galleryRoute, effective.maxBlocks, effective.maxCardBytes, effective.sectionOrder, effective.sectionName]);
+  }, [revision, effective.promptMode, effective.visualBias, effective.repair, effective.galleryRoute, effective.maxBlocks, effective.maxCardBytes, effective.sectionOrder, effective.sectionName]);
 
   if (!form || !state || state.status === 'unavailable') {
     return h('div', { className: 'dsh-genui-settings-notice', role: 'status' },
