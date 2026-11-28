@@ -1,4 +1,4 @@
-# dsh-betterui (`@local/dsh-genui-gallery`)
+# dsh-betterui
 
 适配 **DeepSeek Harness `0.2.2-rc.5`** 的全量生成式 UI、实时交互画廊与图示渲染插件（`v0.2.0`）。
 
