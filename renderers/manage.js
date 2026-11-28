@@ -18,9 +18,10 @@ export function RoadmapRenderer({ block, ctx }) {
   const toneMap = { done: 'success', active: 'info', planned: 'neutral' };
   return h('div', { className: 'dsh-genui-roadmap' }, block.phases.map((phase, idx) => {
     const status = phase.status || 'planned';
-    return h('div', { key: idx, className: `dsh-genui-roadmap-phase dsh-genui-tone-${toneMap[status] || 'neutral'}` },
+    const tone = phase.tone || toneMap[status] || 'neutral';
+    return h('div', { key: idx, className: `dsh-genui-roadmap-phase dsh-genui-tone-${tone}` },
       h('div', { className: 'dsh-genui-roadmap-head' },
-        h('span', { className: `dsh-genui-badge dsh-genui-tone-${toneMap[status] || 'neutral'}` }, phase.period),
+        h('span', { className: `dsh-genui-badge dsh-genui-tone-${tone}` }, phase.period),
         h('strong', null, ctx.interpolate(phase.title))),
       h('ul', null, phase.items.map((item, iIdx) => h('li', { key: iIdx }, ctx.interpolate(item)))));
   }));

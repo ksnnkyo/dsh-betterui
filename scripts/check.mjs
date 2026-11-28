@@ -149,6 +149,14 @@ test('PascalCase Paseo aliases normalize recursively and nesting depth > 6 is re
   assert.equal(missingComma.ok, true);
   assert.equal(missingComma.card.blocks.length, 2);
 
+  const mismatchedClose = parseCard('{"version":1,"blocks":[{"type":"roadmap","phases":[{"period":"W1","title":"P1","tone":"success","items":["done"]}}]}');
+  assert.equal(mismatchedClose.ok, true);
+  assert.equal(validateCard(mismatchedClose.card).ok, true);
+
+  const extraTrailingClose = parseCard('{"version":1,"blocks":[{"type":"gauge","label":"SLA","expr":"slaScore","min":98,"max":100}]}]}');
+  assert.equal(extraTrailingClose.ok, true);
+  assert.equal(validateCard({ ...extraTrailingClose.card, state: { slaScore: 99.9 } }).ok, true);
+
   const badJson = parseCard('{"version":1,"blocks":[{"type":"text","text":"bad "quote""}]}');
   assert.equal(badJson.ok, false);
   assert.match(badJson.errors[0].message, /near:/);

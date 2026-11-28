@@ -852,8 +852,7 @@
             "type": "object",
             "additionalProperties": false,
             "required": [
-              "label",
-              "value"
+              "label"
             ],
             "properties": {
               "label": {
@@ -1499,8 +1498,7 @@
       "additionalProperties": false,
       "required": [
         "type",
-        "label",
-        "value"
+        "label"
       ],
       "properties": {
         "type": {
@@ -1621,6 +1619,9 @@
                   "error"
                 ],
                 "default": "pending"
+              },
+              "tone": {
+                "$ref": "#/$defs/tone"
               }
             }
           },
@@ -2529,6 +2530,9 @@
               "hint": {
                 "type": "string",
                 "maxLength": 240
+              },
+              "tone": {
+                "$ref": "#/$defs/tone"
               }
             }
           },
@@ -4300,6 +4304,9 @@
                 ],
                 "default": "planned"
               },
+              "tone": {
+                "$ref": "#/$defs/tone"
+              },
               "items": {
                 "type": "array",
                 "items": {
@@ -4409,6 +4416,9 @@
                   "pending"
                 ],
                 "default": "pending"
+              },
+              "tone": {
+                "$ref": "#/$defs/tone"
               }
             }
           },
