@@ -127,6 +127,31 @@ test('PascalCase Paseo aliases normalize recursively and nesting depth > 6 is re
   const tooDeep = validateCard(card(nested));
   assert.equal(tooDeep.ok, false);
   assert.ok(tooDeep.errors.some((e) => /maximum depth/.test(e.message)));
+
+  const radarShorthand = parseCard({
+    version: 1,
+    blocks: [{ type: 'radar', series: [{ name: 'A', points: [{ x: '速度', y: 9 }, { x: '成本', y: 7 }, { x: '安全', y: 8 }] }] }],
+  });
+  assert.equal(radarShorthand.ok, true);
+  assert.equal(radarShorthand.card.blocks[0].type, 'chart');
+  assert.equal(radarShorthand.card.blocks[0].variant, 'radar');
+  assert.equal(validateCard(radarShorthand.card).ok, true);
+
+  const waterfallItemsAlias = parseCard({
+    version: 1,
+    blocks: [{ type: 'waterfall', title: 'Trace', items: [{ label: 'DB', start: 0, duration: 12 }] }],
+  });
+  assert.equal(waterfallItemsAlias.ok, true);
+  assert.equal(Array.isArray(waterfallItemsAlias.card.blocks[0].spans), true);
+  assert.equal(validateCard(waterfallItemsAlias.card).ok, true);
+
+  const missingComma = parseCard('{"version":1,"blocks":[{"type":"text","text":"a"} {"type":"text","text":"b"}]}');
+  assert.equal(missingComma.ok, true);
+  assert.equal(missingComma.card.blocks.length, 2);
+
+  const badJson = parseCard('{"version":1,"blocks":[{"type":"text","text":"bad "quote""}]}');
+  assert.equal(badJson.ok, false);
+  assert.match(badJson.errors[0].message, /near:/);
 });
 
 test('safe formula engine evaluates expressions, interpolates templates, and blocks unsafe access', () => {
@@ -326,8 +351,9 @@ test('prompt modes and machine-readable spec stay aligned with the schema', () =
     assert.ok(standard.includes(`- ${type}:`), type);
   }
   for (const block of getBlockCatalog()) {
-    assert.ok(standard.includes(block.type), `standard catalog should list ${block.type}`);
+    assert.ok(standard.includes(`- ${block.type}:`), `standard catalog should list ${block.type}`);
   }
+  assert.ok(standard.includes('spans[{label,start,duration}]'));
   const mini = promptText('mini');
   assert.equal(mini.match(/^\d+\. /gm).length, 6);
   const plus = promptText('plus');

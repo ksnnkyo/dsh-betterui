@@ -2335,22 +2335,107 @@ function removeTrailingCommas(text) {
   return result;
 }
 
+function repairMissingCommas(text) {
+  let result = '';
+  let inString = false;
+  let escaped = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    result += char;
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') {
+      inString = true;
+      continue;
+    }
+    if (char === '}' || char === ']') {
+      let next = index + 1;
+      while (/\s/.test(text[next] || '')) next += 1;
+      const upcoming = text[next];
+      if (upcoming === '{' || upcoming === '[') {
+        result += ',';
+      }
+    }
+  }
+  return result;
+}
+
+function formatJsonError(text, error) {
+  const msg = String(error?.message || 'Invalid JSON');
+  const match = msg.match(/position\s+(\d+)/i);
+  if (!match) return `Invalid JSON: ${msg}`;
+  const pos = Number(match[1]);
+  if (!Number.isFinite(pos)) return `Invalid JSON: ${msg}`;
+  const start = Math.max(0, pos - 35);
+  const end = Math.min(text.length, pos + 35);
+  const snippet = `${text.slice(start, pos)}<<<HERE>>>${text.slice(pos, end)}`;
+  return `Invalid JSON: ${msg} (near: ${JSON.stringify(snippet)})`;
+}
+
+const CHART_VARIANT_SHORTHANDS = new Set([
+  'line', 'area', 'bar', 'scatter', 'pie', 'donut', 'radar', 'funnel', 'heatmap',
+]);
+
+const ITEMS_FIELD_ALIASES = {
+  waterfall: 'spans',
+  pipeline: 'stages',
+  board: 'columns',
+  changes: 'files',
+  logs: 'entries',
+  transcript: 'entries',
+  acceptance: 'criteria',
+  walkthrough: 'steps',
+  plan: 'steps',
+  quiz: 'questions',
+  hotspots: 'points',
+  map: 'pins',
+  roadmap: 'phases',
+  segmented_bar: 'segments',
+  tree: 'nodes',
+  calendar_heatmap: 'cells',
+  diff: 'hunks',
+};
+
 function normalizeBlock(block, depth = 0) {
   if (!block || typeof block !== 'object' || Array.isArray(block) || depth > 10) return block;
-  const canonical = typeof block.type === 'string' ? canonicalizeBlockType(block.type) : block.type;
-  const nextType = (typeof canonical === 'string' && blockTypes.has(canonical)) ? canonical : block.type;
-  let changed = nextType !== block.type;
-  let nextBlocks = block.blocks;
-  if (Array.isArray(block.blocks)) {
-    nextBlocks = block.blocks.map((child) => {
+  let working = block;
+  let changed = false;
+  if (typeof working.type === 'string') {
+    const lowerType = working.type.trim().toLowerCase();
+    if (CHART_VARIANT_SHORTHANDS.has(lowerType) && Array.isArray(working.series) && !Object.hasOwn(working, 'variant')) {
+      working = { ...working, type: 'chart', variant: lowerType };
+      changed = true;
+    }
+  }
+  const canonical = typeof working.type === 'string' ? canonicalizeBlockType(working.type) : working.type;
+  const nextType = (typeof canonical === 'string' && blockTypes.has(canonical)) ? canonical : working.type;
+  if (nextType !== working.type) {
+    working = { ...working, type: nextType };
+    changed = true;
+  }
+  if (Object.hasOwn(ITEMS_FIELD_ALIASES, nextType)) {
+    const targetField = ITEMS_FIELD_ALIASES[nextType];
+    if (!Object.hasOwn(working, targetField) && Array.isArray(working.items)) {
+      const { items, ...rest } = working;
+      working = { ...rest, [targetField]: items };
+      changed = true;
+    }
+  }
+  let nextBlocks = working.blocks;
+  if (Array.isArray(working.blocks)) {
+    nextBlocks = working.blocks.map((child) => {
       const normalized = normalizeBlock(child, depth + 1);
       if (normalized !== child) changed = true;
       return normalized;
     });
   }
-  let nextItems = block.items;
-  if ((nextType === 'tabs' || nextType === 'carousel') && Array.isArray(block.items)) {
-    nextItems = block.items.map((item) => {
+  let nextItems = working.items;
+  if ((nextType === 'tabs' || nextType === 'carousel') && Array.isArray(working.items)) {
+    nextItems = working.items.map((item) => {
       if (!item || typeof item !== 'object' || !Array.isArray(item.blocks)) return item;
       let itemChanged = false;
       const mapped = item.blocks.map((child) => {
@@ -2364,17 +2449,18 @@ function normalizeBlock(block, depth = 0) {
     });
   }
   if (!changed) return block;
-  const copy = { ...block, type: nextType };
-  if (nextBlocks !== block.blocks) copy.blocks = nextBlocks;
-  if (nextItems !== block.items) copy.items = nextItems;
+  const copy = { ...working };
+  if (nextBlocks !== working.blocks) copy.blocks = nextBlocks;
+  if (nextItems !== working.items) copy.items = nextItems;
   return copy;
 }
 
 function normalizeCard(value) {
   if (Array.isArray(value)) return { version: DSL_VERSION, blocks: value.map((b) => normalizeBlock(b)) };
   if (value !== null && typeof value === 'object') {
+    const lowerType = typeof value.type === 'string' ? value.type.trim().toLowerCase() : '';
     const canonical = typeof value.type === 'string' ? canonicalizeBlockType(value.type) : null;
-    if (canonical && blockTypes.has(canonical)) {
+    if ((canonical && blockTypes.has(canonical)) || (CHART_VARIANT_SHORTHANDS.has(lowerType) && Array.isArray(value.series))) {
       return { version: DSL_VERSION, blocks: [normalizeBlock(value)] };
     }
     if (Array.isArray(value.blocks)) {
@@ -2399,8 +2485,12 @@ function parseCard(input) {
     } catch {
       try {
         value = JSON.parse(removeTrailingCommas(text));
-      } catch (error) {
-        return { ok: false, errors: [{ path: '$', message: `Invalid JSON: ${error.message}` }] };
+      } catch {
+        try {
+          value = JSON.parse(removeTrailingCommas(repairMissingCommas(text)));
+        } catch (error) {
+          return { ok: false, errors: [{ path: '$', message: formatJsonError(text, error) }] };
+        }
       }
     }
   }
@@ -2779,10 +2869,34 @@ function fieldTable(filterTypes = null) {
   }).join('\n');
 }
 
+function compactFieldHint(schema) {
+  const required = new Set(schema.required || []);
+  return Object.entries(schema.properties || {})
+    .filter(([key]) => key !== 'type')
+    .map(([key, prop]) => {
+      const req = required.has(key) ? '' : '?';
+      if (prop.type === 'array' && prop.items?.properties) {
+        const itemReq = new Set(prop.items.required || []);
+        const sub = Object.keys(prop.items.properties)
+          .filter((k) => itemReq.has(k))
+          .join(',');
+        return sub ? `${key}${req}[{${sub}}]` : `${key}${req}[]`;
+      }
+      if (prop.enum && prop.enum.length <= 9) return `${key}${req}(${prop.enum.join('|')})`;
+      return `${key}${req}`;
+    })
+    .join(', ');
+}
+
 function groupDirectory() {
+  const schemaByType = Object.fromEntries(blockSchemas.map((s) => [s.properties.type.const, s]));
   return BLOCK_GROUPS.map((group) => {
-    const names = BLOCK_CATALOG_ENTRIES.filter((entry) => entry.group === group).map((entry) => entry.type);
-    return `- ${group} (${names.length}): ${names.join(', ')}`;
+    const entries = BLOCK_CATALOG_ENTRIES.filter((entry) => entry.group === group);
+    const lines = entries.map((entry) => {
+      const s = schemaByType[entry.type];
+      return `  - ${entry.type}: ${compactFieldHint(s)}`;
+    });
+    return `### ${group} (${entries.length})\n${lines.join('\n')}`;
   }).join('\n');
 }
 
@@ -2793,8 +2907,8 @@ function promptText(mode = 'standard', config = {}) {
   const rules = [
     'Prose remains the default. Use a card only when structure, local interaction, a chart, or a diagram materially helps; the default path is one JSON card object in a fenced ```gui block. For standalone flowcharts, architecture diagrams, sequence/state/ER/class diagrams, you may also write a standard ```mermaid fence directly (rendered as SVG) or embed a mermaid block inside a ```gui card.',
     `Card shape: {"version":1,"title":"optional","subtitle":"optional","state":{"k":1},"computed":{"total":"k * 10"},"blocks":[...],"caption":"optional","id":"optional"}. Use 1..${maxBlocks} blocks, nesting depth <= ${MAX_NESTING_DEPTH}, and at most ${maxCardBytes} normalized UTF-8 bytes.`,
-    'Use render_ui only when you want same-turn validation before showing the card. A rejected card is not rendered.',
-    'Use only documented fields and enum values. JSON must be valid with no comments or trailing commas, and all model-authored text is rendered literally.',
+    'Use render_ui only when you want same-turn validation before showing the card (recommended for complex multi-tab cards). A rejected card is not rendered.',
+    'Use only documented fields and enum values. Output valid pretty-printed JSON with no comments or trailing commas, never put unescaped ASCII " inside string values (use 「」 for Chinese quotes), and use type:"chart" with variant:"pie"|"donut"|"radar"|"funnel"|"heatmap" (never type:"radar").',
     'Place id only on the card object, never inside a block. Give form, slider, and sortable-table cards a stable card-level id when local state should survive remounts. Buttons and form submitPrompt must contain the complete next user message (and may interpolate ${var} from state/computed).',
     'mode defaults to draft. Use queue to collect multiple choices, inline comments (commentable: true), or Other free-text entries (allowOther: true) into the reply dock before sending. Use send only for an unambiguous, reversible choice.',
   ];
@@ -2813,7 +2927,7 @@ function promptText(mode = 'standard', config = {}) {
   if (mode === 'mini') return text;
   if (mode === 'standard') {
     text += `\n\n## Core block fields\n${fieldTable(CORE_PROMPT_BLOCKS)}\n`;
-    text += `\n## Full 10-group catalog (${blockSchemas.length} blocks)\n${groupDirectory()}\n`;
+    text += `\n## Full 10-group catalog (${blockSchemas.length} blocks, required fields without ?)\n${groupDirectory()}\n`;
     text += '\n## Reactive state & interaction\nBind inputs (slider, stepper, toggle, choice, radio, select, input, rating, swatches) via bind:"varName" to card.state, derive live local values with card.computed formulas (round/min/max/clamp/sum/avg/fmt/pct + arithmetic/ternary) or metric/stats/gauge expr, and interpolate ${var} in text or prompts with zero model calls. Draft inserts into the current composer without replacing it; queue collects multiple selections/comments/Other inputs in the composer dock; send submits only when the composer is empty.\n';
     return text;
   }
@@ -7164,7 +7278,7 @@ function evaluateJsonFallbackCard(lang, code, streaming, config) {
   let card;
   try {
     const value = JSON.parse(code);
-    if (value?.version === 1 && Array.isArray(value.blocks)) card = value;
+    if (value?.version === 1 && Array.isArray(value.blocks)) card = DSL.normalizeCard(value);
   } catch {
     return null;
   }
@@ -7236,11 +7350,12 @@ function RenderUiRowContent(props) {
       h('strong', null, '卡片被拒绝'),
       errors.map((error, index) => h('span', { key: index }, h('code', null, error.path), ' ', error.message)));
   }
-  const validation = DSL.validateCard(card, props.config || runtimeConfig);
+  const normalizedCard = DSL.normalizeCard(card);
+  const validation = DSL.validateCard(normalizedCard, props.config || runtimeConfig);
   if (!validation.ok) return h(ErrorPanel, { errors: validation.errors, code, title: '卡片结果未通过校验' });
   const displayCard = summary
-    ? { ...card, title: card.title || summary, subtitle: card.subtitle || (card.title ? summary : '') }
-    : card;
+    ? { ...normalizedCard, title: normalizedCard.title || summary, subtitle: normalizedCard.subtitle || (normalizedCard.title ? summary : '') }
+    : normalizedCard;
   return h(GuiCard, {
     ...props,
     validatedCard: displayCard,

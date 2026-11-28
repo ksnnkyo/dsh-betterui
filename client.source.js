@@ -305,7 +305,7 @@ function evaluateJsonFallbackCard(lang, code, streaming, config) {
   let card;
   try {
     const value = JSON.parse(code);
-    if (value?.version === 1 && Array.isArray(value.blocks)) card = value;
+    if (value?.version === 1 && Array.isArray(value.blocks)) card = DSL.normalizeCard(value);
   } catch {
     return null;
   }
@@ -377,11 +377,12 @@ function RenderUiRowContent(props) {
       h('strong', null, '卡片被拒绝'),
       errors.map((error, index) => h('span', { key: index }, h('code', null, error.path), ' ', error.message)));
   }
-  const validation = DSL.validateCard(card, props.config || runtimeConfig);
+  const normalizedCard = DSL.normalizeCard(card);
+  const validation = DSL.validateCard(normalizedCard, props.config || runtimeConfig);
   if (!validation.ok) return h(ErrorPanel, { errors: validation.errors, code, title: '卡片结果未通过校验' });
   const displayCard = summary
-    ? { ...card, title: card.title || summary, subtitle: card.subtitle || (card.title ? summary : '') }
-    : card;
+    ? { ...normalizedCard, title: normalizedCard.title || summary, subtitle: normalizedCard.subtitle || (normalizedCard.title ? summary : '') }
+    : normalizedCard;
   return h(GuiCard, {
     ...props,
     validatedCard: displayCard,

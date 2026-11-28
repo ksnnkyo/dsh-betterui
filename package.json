@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-genui-gallery",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "A validated, interactive GenUI card gallery with lazy-loaded Mermaid diagram rendering for DeepSeek Harness.",
   "homepage": "https://github.com/ksnnkyo/dsh-betterui#readme",
